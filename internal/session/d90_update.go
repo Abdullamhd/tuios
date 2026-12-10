@@ -45,13 +45,9 @@ func (d *Daemon) verbInstallUpdate(cs *connState, params json.RawMessage) (any, 
 			})
 		}
 	}
-	target := installTarget
-	if target == "" {
-		exe, err := os.Executable()
-		if err != nil {
-			return nil, newVerbError(ErrVerbInternal, "cannot find the installed tuios: "+err.Error())
-		}
-		target = realPath(exe)
+	target, err := daemonBinary()
+	if err != nil {
+		return nil, newVerbError(ErrVerbInternal, "cannot find the installed tuios: "+err.Error())
 	}
 	if b := strings.TrimSuffix(filepath.Base(target), ".exe"); b != "tuios" {
 		return nil, newVerbError(ErrVerbForbidden, "the daemon does not run from a binary called tuios ("+filepath.Base(target)+"), so nothing is replaced")
@@ -134,4 +130,15 @@ func checkBinaryForHere(data []byte) error {
 		return errors.New("install-update does not run on " + runtime.GOOS)
 	}
 	return nil
+}
+
+func daemonBinary() (string, error) {
+	if installTarget != "" {
+		return installTarget, nil
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	return realPath(exe), nil
 }

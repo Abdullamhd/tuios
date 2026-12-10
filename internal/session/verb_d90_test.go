@@ -449,3 +449,20 @@ func TestRestartAgentMovesAnAgentThatIsItsPanesProgram(t *testing.T) {
 		time.Sleep(25 * time.Millisecond)
 	}
 }
+
+func TestHelloAndWhoamiNameTheDaemonBinaryOnlyHere(t *testing.T) {
+	old := installTarget
+	installTarget = "/opt/x/tuios"
+	t.Cleanup(func() { installTarget = old })
+	d, sp := startTestDaemon(t)
+	d.SetLinkPolicies(map[string]config.HostConfig{"phone": {Allow: []string{"list"}}})
+	local := dialVerb(t, sp)
+	for _, verb := range []string{"hello", "link-whoami"} {
+		if got := result(t, callP(local, t, verb, map[string]any{}))["binary"]; got != "/opt/x/tuios" {
+			t.Fatalf("local %s binary = %v", verb, got)
+		}
+		if got, ok := result(t, callP(d90Link(t, sp, "phone", true), t, verb, map[string]any{}))["binary"]; ok {
+			t.Fatalf("link %s gave binary %v", verb, got)
+		}
+	}
+}

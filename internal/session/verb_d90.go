@@ -25,6 +25,7 @@ func d90Verbs() map[string]verbEntry {
 				{Name: "files_roots", Type: "[]string"},
 				{Name: "files_read_roots", Type: "[]string"},
 				{Name: "here", Type: "string"},
+				{Name: "binary", Type: "string"},
 			},
 			handler: (*Daemon).verbLinkWhoami,
 		},
@@ -128,6 +129,9 @@ func d90Verbs() map[string]verbEntry {
 func (d *Daemon) verbLinkWhoami(cs *connState, _ json.RawMessage) (any, *verbError) {
 	out := map[string]any{"type": "link_whoami", "via_link": false, "here": d.hostedPaneHostName()}
 	if cs == nil || !cs.viaLink {
+		if bin, err := daemonBinary(); err == nil {
+			out["binary"] = bin
+		}
 		return out, nil
 	}
 	pol := d.linkPolicy(cs)
