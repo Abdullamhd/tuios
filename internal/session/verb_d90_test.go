@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -161,3 +162,49 @@ func TestRestartAgentStopsTheAgentAndResumesIt(t *testing.T) {
 	}
 	waitPaneHolds(t, c, "rs", "win-agent", "resumed-5f1c-9a3d")
 }
+
+// TestStartAgentTakesAnAccountOverALink: account names a folder in
+// ~/.claude-accounts, and the agent gets it as CLAUDE_CONFIG_DIR. A name that
+// leaves the folder, a link out of it, a missing one, and account with
+// CLAUDE_CONFIG_DIR in env are refused. A link without open is refused.
+func TestStartAgentTakesAnAccountOverALink(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	root := filepath.Join(home, claudeAccountsDir)
+	for _, dir := range []string{filepath.Join(root, "a77x86"), filepath.Join(home, "outside")} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(home, "outside"), filepath.Join(root, "escape")); err != nil {
+		t.Fatal(err)
+	}
+	d, sp := startTestDaemon(t)
+	makeSessionWithWindow(t, d, "work")
+	d.SetLinkPolicies(map[string]config.HostConfig{"desk": {Allow: []string{"list", "open", "write"}}, "viewer": {Allow: []string{"list"}}})
+	start := func(c *verbConn, account string, env map[string]any) map[string]any {
+		p := map[string]any{"session": "work", "agent": "sh", "args": []string{"-c", "echo CFG=$CLAUDE_CONFIG_DIR; sleep 30"}, "no_wait": true, "account": account}
+		if env != nil {
+			p["env"] = env
+		}
+		return callP(c, t, "start-agent", p)
+	}
+	desk := d90Link(t, sp, "desk", true)
+	got := result(t, start(desk, "a77x86", nil))
+	real, _ := filepath.EvalSymlinks(filepath.Join(root, "a77x86"))
+	local := dialVerb(t, sp)
+	for deadline := time.Now().Add(15 * time.Second); !strings.Contains(strings.ReplaceAll(capturePane(t, local, "work", got["window_id"].(string)), "\n", ""), "CFG="+real); {
+		if time.Now().After(deadline) {
+			t.Fatalf("the agent never printed CFG=%s", real)
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+
+	for _, bad := range []string{"../outside", "escape", "nobody", ".hidden", "a/b"} {
+		mustRefuse(t, start(d90Link(t, sp, "desk", true), bad, nil), ErrVerbInvalidParams, "account "+bad)
+	}
+	mustRefuse(t, start(dialVerb(t, sp), "a77x86", map[string]any{"CLAUDE_CONFIG_DIR": "/tmp"}), ErrVerbInvalidParams, "account with CLAUDE_CONFIG_DIR in env")
+	mustRefuse(t, start(d90Link(t, sp, "viewer", true), "a77x86", nil), ErrVerbForbidden, "start-agent without open")
+	mustRefuse(t, start(d90Link(t, sp, "stranger", true), "a77x86", nil), ErrVerbForbidden, "start-agent from a pinned peer with no table")
+}
+

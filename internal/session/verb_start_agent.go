@@ -37,6 +37,7 @@ func (d *Daemon) verbStartAgent(cs *connState, params json.RawMessage) (any, *ve
 		Parent       string            `json:"parent"`
 		AddDirs      []string          `json:"add_dirs"`
 		AfterReady   []string          `json:"after_ready"`
+		Account      string            `json:"account"`
 		launchChoice
 	}
 	params, verr := d.expandAgentPreset(params)
@@ -84,6 +85,16 @@ func (d *Daemon) verbStartAgent(cs *connState, params json.RawMessage) (any, *ve
 	env, pathList, verr := callerEnv(cs, p.Env)
 	if verr != nil {
 		return nil, verr
+	}
+	if p.Account != "" {
+		if _, set := p.Env["CLAUDE_CONFIG_DIR"]; set {
+			return nil, invalidParam("account", "give account or CLAUDE_CONFIG_DIR in env, not both")
+		}
+		dir, err := resolveAccount(p.Account)
+		if err != nil {
+			return nil, invalidParam("account", err.Error()+". Nothing was started")
+		}
+		env = append(env, "CLAUDE_CONFIG_DIR="+dir)
 	}
 	var launch agentLaunch
 	resolveAgent := func() *verbError {
