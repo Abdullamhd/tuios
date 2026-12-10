@@ -1255,7 +1255,7 @@ is ready for a prompt.
 
 **Usage:**
 ```bash
-tuios start-agent [<agent>] [--preset <name>] [-s [<host>|any:]<session>] [--name <name>] [--cwd <dir> | --repo <dir> | --clone] [--workspace <n>] [--focus] [--prompt <prompt>] [--ready-timeout <ms>] [--no-wait] [--protocol acp|codex] [--env NAME[=VALUE]]... [--grants <grant>[,<grant>...]] [--task <id>] [--parent <window-id>] [--model <model>] [--effort <level>] [--permission-mode <mode>] [--print-id] [--json] [-- <args>...]
+tuios start-agent [<agent>] [--preset <name>] [-s [<host>|any:]<session>] [--name <name>] [--cwd <dir> | --repo <dir> | --clone] [--workspace <n>] [--focus] [--prompt <prompt>] [--ready-timeout <ms>] [--no-wait] [--protocol acp|codex] [--env NAME[=VALUE]]... [--grants <grant>[,<grant>...]] [--task <id>] [--parent <window-id>] [--model <model>] [--effort <level>] [--permission-mode <mode>] [--account <name>] [--print-id] [--json] [-- <args>...]
 ```
 
 `--parent` names the agent pane the new agent reports to, by window id. It
@@ -1269,6 +1269,13 @@ are `--model`, `--effort` (`low`, `medium`, `high`, `xhigh`, `max`) and
 value it does not list is refused with the ones it takes, before anything
 starts. A model is one word that does not start with `-`. Started from an
 agent pane, the permission mode is held to that agent's own.
+
+`--account NAME` starts the agent as one Claude account: the agent gets
+`CLAUDE_CONFIG_DIR` set to the folder `~/.claude-accounts/NAME` on the machine
+that runs it, so it works with `-s HOST:SESSION`. The name is letters, digits,
+dot, dash and underscore, and the folder must exist and stay inside
+`~/.claude-accounts` after links are followed. It is refused together with
+`--env CLAUDE_CONFIG_DIR`.
 
 `--task` claims a task card of the session for the new pane as soon as the
 pane exists. The card must be held by no pane, not blocked and not done, and

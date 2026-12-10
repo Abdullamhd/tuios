@@ -15,7 +15,7 @@ import (
 
 func newStartAgentCommand() *cobra.Command {
 	var sessionName, name, cwd, repo, prompt, protocol, task, parent, preset string
-	var model, effort, permissionMode string
+	var model, effort, permissionMode, account string
 	var env, grants []string
 	var workspace, readyTimeout int
 	var focus, clone, jsonOutput, printID, noWait bool
@@ -151,7 +151,7 @@ the id printed when the agent is not ready, and the command exits non-zero.`,
 			return runStartAgent(startAgentOptions{
 				session: sessionName, agent: positional[0], args: extra, name: name, cwd: cwd, repo: repo, prompt: prompt, protocol: protocol,
 				env: callerEnv, explicitEnv: len(env) > 0, workspace: workspace, readyTimeout: readyTimeout, focus: focus, clone: clone,
-				grants: grants, task: task, parent: parent, model: model, effort: effort, permissionMode: permissionMode,
+				grants: grants, task: task, parent: parent, model: model, effort: effort, permissionMode: permissionMode, account: account,
 				preset: preset, printID: printID, noWait: noWait,
 			}, jsonOutput)
 		},
@@ -167,6 +167,7 @@ the id printed when the agent is not ready, and the command exits non-zero.`,
 	cmd.Flags().StringVar(&parent, "parent", "", "The agent pane the new agent reports to, by window id (default: the agent pane this runs in)")
 	cmd.Flags().StringVar(&model, "model", "", "The model, passed with the harness's own model flag")
 	cmd.Flags().StringVar(&effort, "effort", "", "The effort, one the harness lists, such as low, medium or high")
+	cmd.Flags().StringVar(&account, "account", "", "The Claude account to start as: a folder in ~/.claude-accounts on the machine that runs the agent, given as CLAUDE_CONFIG_DIR. Works with -s HOST:SESSION")
 	cmd.Flags().StringVar(&permissionMode, "permission-mode", "", "The permission mode, one the harness lists, such as plan or acceptEdits")
 	cmd.Flags().StringVar(&task, "task", "", "A task card of the session, such as t3, to claim for the new pane")
 	cmd.Flags().StringVar(&protocol, "protocol", "", "Run the agent headless over acp or codex (the Codex app-server) instead of in its own TUI")
@@ -187,7 +188,7 @@ type startAgentOptions struct {
 	protocol                                string
 	task                                    string
 	parent                                  string
-	model, effort, permissionMode           string
+	model, effort, permissionMode, account  string
 	args                                    []string
 	env                                     map[string]string
 	explicitEnv                             bool
@@ -394,7 +395,7 @@ func runStartAgent(o startAgentOptions, jsonOutput bool) error {
 func startAgentParams(o startAgentOptions, host string) map[string]any {
 	params := map[string]any{}
 	for k, v := range map[string]string{"agent": o.agent, "name": o.name, "prompt": o.prompt, "protocol": o.protocol, "task": o.task, "parent": o.parent,
-		"model": o.model, "effort": o.effort, "permission_mode": o.permissionMode} {
+		"model": o.model, "effort": o.effort, "permission_mode": o.permissionMode, "account": o.account} {
 		if v != "" {
 			params[k] = v
 		}
