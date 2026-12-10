@@ -53,10 +53,15 @@ const (
 	// is code execution at the next start of tuios, so it is never on by
 	// default. See docs/D90_THREAT_NOTE.md.
 	LinkAllowUpdate = "update"
+	// LinkAllowSecrets sets, lists the names of and deletes the secrets in
+	// the store here, and starts an agent with secrets in its env. No verb
+	// returns a value, but a machine that may also type into the agent's
+	// pane and read it can read the env, so it is never on by default.
+	LinkAllowSecrets = "secrets"
 )
 
 // LinkCapabilities is every capability, in the order they are documented.
-var LinkCapabilities = []string{LinkAllowList, LinkAllowMail, LinkAllowOpen, LinkAllowWrite, LinkAllowRespond, LinkAllowFiles, LinkAllowTranscripts, LinkAllowUpdate}
+var LinkCapabilities = []string{LinkAllowList, LinkAllowMail, LinkAllowOpen, LinkAllowWrite, LinkAllowRespond, LinkAllowFiles, LinkAllowTranscripts, LinkAllowUpdate, LinkAllowSecrets}
 
 // LinkRelayCapabilities is what a machine needs to relay through this one to
 // its hosts: every capability there was before files. A table written for
@@ -84,6 +89,8 @@ func LinkCapabilityWords(c string) string {
 		return "read agent conversations"
 	case LinkAllowUpdate:
 		return "install a tuios update"
+	case LinkAllowSecrets:
+		return "use the secret store"
 	}
 	return c
 }

@@ -346,3 +346,58 @@ func TestInstallUpdateNeedsItsGrantAndChecksTheBinary(t *testing.T) {
 	installTarget = filepath.Join(bin, "other-name")
 	mustRefuse(t, call(desk, good, goodSum), ErrVerbForbidden, "a target not called tuios")
 }
+
+// TestTheSecretStoreNeverReturnsAValue is D90 ability 8: a link with secrets
+// sets, lists names and deletes; the value is sealed at rest and reaches an
+// agent only as env. Without the grant nothing gets through.
+func TestTheSecretStoreNeverReturnsAValue(t *testing.T) {
+	dir := t.TempDir()
+	store, key := filepath.Join(dir, "state", "secrets.enc"), filepath.Join(dir, "config", "secrets.key")
+	oldStore, oldKey := secretStoreFile, secretKeyFile
+	secretStoreFile, secretKeyFile = func() string { return store }, func() string { return key }
+	t.Cleanup(func() { secretStoreFile, secretKeyFile = oldStore, oldKey })
+	const value = "v4lue-that-must-not-leak"
+
+	d, sp := startTestDaemon(t)
+	makeSessionWithWindow(t, d, "work")
+	d.SetLinkPolicies(map[string]config.HostConfig{
+		"vault":  {Allow: []string{"list", "open", "secrets"}},
+		"opener": {Allow: []string{"list", "open", "write"}},
+	})
+	vault := d90Link(t, sp, "vault", true)
+	set := map[string]any{"name": "API_TOKEN", "value": value}
+	mustRefuse(t, callP(dialLink(t, sp), t, "secret-set", set), ErrVerbForbidden, "secret-set with the default grant")
+	mustRefuse(t, callP(d90Link(t, sp, "opener", true), t, "secret-set", set), ErrVerbForbidden, "secret-set without secrets")
+	mustRefuse(t, callP(d90Link(t, sp, "stranger", true), t, "secret-list", nil), ErrVerbForbidden, "secret-list from a pinned peer with no table")
+	mustRefuse(t, callP(vault, t, "secret-set", map[string]any{"name": "TUIOS_X", "value": "x"}), ErrVerbInvalidParams, "a TUIOS name")
+	result(t, callP(vault, t, "secret-set", set))
+
+	raw, _ := json.Marshal(callP(vault, t, "secret-list", nil))
+	if !strings.Contains(string(raw), "API_TOKEN") || strings.Contains(string(raw), value) {
+		t.Errorf("secret-list = %s, want the name and never the value", raw)
+	}
+	for _, f := range []string{store, key} {
+		fi, err := os.Stat(f)
+		if err != nil || fi.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v, mode %v; want 0600", f, err, fi)
+		}
+	}
+	if sealed, _ := os.ReadFile(store); bytes.Contains(sealed, []byte(value)) {
+		t.Error("the store holds the value in clear")
+	}
+
+	start := func(c *verbConn, names []string) map[string]any {
+		return callP(c, t, "start-agent", map[string]any{"session": "work", "agent": "sh", "args": []string{"-c", "echo T=$API_TOKEN; sleep 30"}, "no_wait": true, "secrets": names})
+	}
+	mustRefuse(t, start(d90Link(t, sp, "opener", true), []string{"API_TOKEN"}), ErrVerbForbidden, "start-agent with secrets without the grant")
+	mustRefuse(t, start(vault, []string{"NOPE"}), ErrVerbInvalidParams, "an unknown secret")
+	win := result(t, start(vault, []string{"API_TOKEN"}))["window_id"].(string)
+	waitPaneHolds(t, dialVerb(t, sp), "work", win, "T="+value)
+
+	if got := result(t, callP(vault, t, "secret-delete", map[string]any{"name": "API_TOKEN"})); got["deleted"] != true {
+		t.Errorf("secret-delete = %v", got)
+	}
+	if got := result(t, callP(vault, t, "secret-list", nil)); got["total"] != float64(0) {
+		t.Errorf("after delete, secret-list = %v", got)
+	}
+}

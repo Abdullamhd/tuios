@@ -1963,7 +1963,7 @@ A pane attaches to the card it holds, and to the card it finished while that car
 
 ### Other machines
 
-[`list-hosts`](protocol-verbs.md#list-hosts), [`list-host-sessions`](protocol-verbs.md#list-host-sessions), [`list-host-agents`](protocol-verbs.md#list-host-agents), [`open-host-connection`](protocol-verbs.md#open-host-connection), [`stream-pane`](protocol-verbs.md#stream-pane), [`attach-presence`](protocol-verbs.md#attach-presence), [`register-push`](protocol-verbs.md#register-push), [`trp-pin`](protocol-verbs.md#trp-pin), [`trp-token-create`](protocol-verbs.md#trp-token-create), [`trp-token-list`](protocol-verbs.md#trp-token-list), [`trp-token-revoke`](protocol-verbs.md#trp-token-revoke), [`restrict-to-grants`](protocol-verbs.md#restrict-to-grants), [`link-whoami`](protocol-verbs.md#link-whoami), [`computer-load`](protocol-verbs.md#computer-load), [`unpair-self`](protocol-verbs.md#unpair-self), [`install-update`](protocol-verbs.md#install-update).
+[`list-hosts`](protocol-verbs.md#list-hosts), [`list-host-sessions`](protocol-verbs.md#list-host-sessions), [`list-host-agents`](protocol-verbs.md#list-host-agents), [`open-host-connection`](protocol-verbs.md#open-host-connection), [`stream-pane`](protocol-verbs.md#stream-pane), [`attach-presence`](protocol-verbs.md#attach-presence), [`register-push`](protocol-verbs.md#register-push), [`trp-pin`](protocol-verbs.md#trp-pin), [`trp-token-create`](protocol-verbs.md#trp-token-create), [`trp-token-list`](protocol-verbs.md#trp-token-list), [`trp-token-revoke`](protocol-verbs.md#trp-token-revoke), [`restrict-to-grants`](protocol-verbs.md#restrict-to-grants), [`link-whoami`](protocol-verbs.md#link-whoami), [`computer-load`](protocol-verbs.md#computer-load), [`unpair-self`](protocol-verbs.md#unpair-self), [`install-update`](protocol-verbs.md#install-update), [`secret-set`](protocol-verbs.md#secret-set), [`secret-list`](protocol-verbs.md#secret-list), [`secret-delete`](protocol-verbs.md#secret-delete).
 
 Rex servers: [`list-rex`](protocol-verbs.md#list-rex), [`rex-pane`](protocol-verbs.md#rex-pane), [`rex-close`](protocol-verbs.md#rex-close). See [REX.md](REX.md).
 
@@ -7964,6 +7964,8 @@ the one before. The configuration is in
 | `write` and `files` | `paste-image` |
 | `respond` | `respond`, `reply-approval`, `release-agent-message`, `answer-ask`, `answer-prompt`, `register-push`, `list-push`, `remove-push`, `reply-history`, `add-reply-history` |
 | `transcripts` (or `respond`, which includes it) | `agent-transcript`. The call also needs the nonce of a person's attach. |
+| `update` (never on by default) | `install-update`, which also takes the binary only from a `files_roots` folder |
+| `secrets` (never on by default) | `secret-set`, `secret-list`, `secret-delete`, and `start-agent` with `secrets` (which needs `open` as well) |
 | `files` | `file-read`, `file-preview`, `file-hash`, `file-walk`, `open-file-stream`, `file-mkdir`, `file-rename`, `file-remove`, `file-commit`, `file-abort`, `file-drop-dir`, `file-check`, `open-tree-stream`, `speed-test`. Writes are also held to `files_roots` and the deny list in [Files and transfers](#files-and-transfers), and reads to the read deny list. |
 | every one | `open-host-connection`, `retry-host`, `set-pane-grants` (whose handler refuses a link caller anyway), `transfer-start`, `transfer-list`, `transfer-pause`, `transfer-resume`, `transfer-cancel`, `transfer-answer`, `transfer-clear`, `host-speed-test`, `drop-files` (they make this daemon use its own links) |
 

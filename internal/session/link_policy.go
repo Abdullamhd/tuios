@@ -32,6 +32,7 @@ const (
 	needFilesBit
 	needTranscriptsBit
 	needUpdateBit
+	needSecretsBit
 )
 
 const (
@@ -45,6 +46,7 @@ const (
 	needFiles       = needDeclared | needFilesBit
 	needTranscripts = needDeclared | needTranscriptsBit
 	needUpdate      = needDeclared | needUpdateBit
+	needSecrets     = needDeclared | needSecretsBit
 )
 
 var linkNeedNames = [...]struct {
@@ -60,6 +62,7 @@ var linkNeedNames = [...]struct {
 	{needFilesBit, config.LinkAllowFiles},
 	{needTranscriptsBit, config.LinkAllowTranscripts},
 	{needUpdateBit, config.LinkAllowUpdate},
+	{needSecretsBit, config.LinkAllowSecrets},
 }
 
 func (n linkNeed) list() []string {

@@ -38,6 +38,7 @@ func (d *Daemon) verbStartAgent(cs *connState, params json.RawMessage) (any, *ve
 		AddDirs      []string          `json:"add_dirs"`
 		AfterReady   []string          `json:"after_ready"`
 		Account      string            `json:"account"`
+		Secrets      []string          `json:"secrets"`
 		launchChoice
 	}
 	params, verr := d.expandAgentPreset(params)
@@ -96,6 +97,11 @@ func (d *Daemon) verbStartAgent(cs *connState, params json.RawMessage) (any, *ve
 		}
 		env = append(env, "CLAUDE_CONFIG_DIR="+dir)
 	}
+	secretEnvs, verr := d.secretEnv(cs, p.Secrets)
+	if verr != nil {
+		return nil, verr
+	}
+	env = append(env, secretEnvs...)
 	var launch agentLaunch
 	resolveAgent := func() *verbError {
 		var verr *verbError

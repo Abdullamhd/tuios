@@ -783,6 +783,7 @@ func buildVerbRegistry() map[string]verbEntry {
 				{Name: "add_dirs", Type: "[]string"},
 				{Name: "after_ready", Type: "[]string"},
 				{Name: "account", Type: "string"},
+				{Name: "secrets", Type: "[]string"},
 				grantsParam,
 			}, repoSourceParams...),
 			returns: []verbParam{

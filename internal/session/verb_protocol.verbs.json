@@ -6076,6 +6076,10 @@
         "description": "The Claude account to start the agent as: the name of a folder directly in ~/.claude-accounts on the machine that starts it. The agent gets CLAUDE_CONFIG_DIR set to that folder. The name is letters, digits, dot, dash and underscore, and the folder must stay inside ~/.claude-accounts after links are followed. Accepted over a link, where env is not. Refused together with CLAUDE_CONFIG_DIR in env."
       },
       {
+        "name": "secrets",
+        "description": "Names of secrets in this machine's store (secret-set) to give the agent as env variables of the same names. Over a link it needs the secrets grant as well as open; from a pane, admin, since whoever can type into the agent's pane can read its env. An unknown name starts nothing."
+      },
+      {
         "name": "grants",
         "description": "What the new pane may do through tuios: read, write, mail, fan, respond, files, task, admin, or none. Omit for the default of [agents.permissions], or, from a pane without admin, the calling pane's own grants. A pane may give only what it holds, and admin does not include respond. A window on another machine holds what that machine gives it."
       },

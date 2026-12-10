@@ -185,5 +185,70 @@
     "examples": [
       "{\"id\":1,\"verb\":\"install-update\",\"params\":{\"path\":\"/home/me/Downloads/tuios/tuios\",\"sha256\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\"}}"
     ]
+  },
+  "secret-set": {
+    "description": "Store a secret on this machine, or replace one. The value is sealed with AES-256-GCM in the state folder; the key is a separate 0600 file in the config folder. No verb ever returns a value: it reaches an agent only as an env variable, through start-agent's secrets. Over a link it needs the secrets grant, which is never on by default; from a pane, admin.",
+    "params": [
+      {
+        "name": "name",
+        "description": "The secret's name: an env name in capitals, such as API_TOKEN, not starting with TUIOS."
+      },
+      {
+        "name": "value",
+        "description": "The value, 1 byte to 32 KiB, with no NUL byte."
+      }
+    ],
+    "returns": [
+      {
+        "name": "name",
+        "description": "The name that was stored."
+      },
+      {
+        "name": "replaced",
+        "description": "True when a secret of that name was there and is replaced."
+      }
+    ],
+    "examples": [
+      "{\"id\":1,\"verb\":\"secret-set\",\"params\":{\"name\":\"API_TOKEN\",\"value\":\"s3cr3t\"}}"
+    ]
+  },
+  "secret-list": {
+    "description": "List the names of the secrets on this machine and when each was set. Never a value. Over a link it needs the secrets grant; from a pane, admin.",
+    "params": [],
+    "returns": [
+      {
+        "name": "secrets",
+        "description": "One object per secret, by name: name, and set_at in Unix seconds."
+      },
+      {
+        "name": "total",
+        "description": "How many secrets there are."
+      }
+    ],
+    "examples": [
+      "{\"id\":1,\"verb\":\"secret-list\"}"
+    ]
+  },
+  "secret-delete": {
+    "description": "Delete a secret on this machine. Deleting a name that is not there changes nothing and says so. Over a link it needs the secrets grant; from a pane, admin.",
+    "params": [
+      {
+        "name": "name",
+        "description": "The secret's name."
+      }
+    ],
+    "returns": [
+      {
+        "name": "name",
+        "description": "The name."
+      },
+      {
+        "name": "deleted",
+        "description": "True when the secret was there and is gone."
+      }
+    ],
+    "examples": [
+      "{\"id\":1,\"verb\":\"secret-delete\",\"params\":{\"name\":\"API_TOKEN\"}}"
+    ]
   }
 }

@@ -68,6 +68,40 @@ func d90Verbs() map[string]verbEntry {
 			},
 			handler: (*Daemon).verbInstallUpdate,
 		},
+		"secret-set": {
+			scope: scopeDeny,
+			link:  needSecrets,
+			params: []verbParam{
+				{Name: "name", Type: "string"},
+				{Name: "value", Type: "string"},
+			},
+			returns: []verbParam{
+				{Name: "name", Type: "string"},
+				{Name: "replaced", Type: "bool"},
+			},
+			handler: (*Daemon).verbSecretSet,
+		},
+		"secret-list": {
+			scope: scopeDeny,
+			link:  needSecrets,
+			returns: []verbParam{
+				{Name: "secrets", Type: "[]object"},
+				{Name: "total", Type: "int"},
+			},
+			handler: (*Daemon).verbSecretList,
+		},
+		"secret-delete": {
+			scope: scopeDeny,
+			link:  needSecrets,
+			params: []verbParam{
+				{Name: "name", Type: "string"},
+			},
+			returns: []verbParam{
+				{Name: "name", Type: "string"},
+				{Name: "deleted", Type: "bool"},
+			},
+			handler: (*Daemon).verbSecretDelete,
+		},
 		"computer-load": {
 			scope: scopeOpen,
 			link:  needList,

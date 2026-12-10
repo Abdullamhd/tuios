@@ -193,6 +193,9 @@ It also has more about the verbs that need it.
 - [`run-task-verify`](#run-task-verify)
 - [`screenshot`](#screenshot)
 - [`search-panes`](#search-panes)
+- [`secret-delete`](#secret-delete)
+- [`secret-list`](#secret-list)
+- [`secret-set`](#secret-set)
 - [`select-workspace`](#select-workspace)
 - [`send-agent-message`](#send-agent-message)
 - [`send-keys`](#send-keys)
@@ -4976,6 +4979,56 @@ Find text in the history and the screen of panes on this machine. The newest mat
 {"id":1,"verb":"search-panes","params":{"query":"panic: .*nil","regex":true,"sessions":["work"],"max":50}}
 ```
 
+### `secret-delete`
+
+Delete a secret on this machine. Deleting a name that is not there changes nothing and says so. Over a link it needs the secrets grant; from a pane, admin.
+
+| Param | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `name` | string |  |  | The secret's name. |
+
+| Result field | Type | Description |
+|---|---|---|
+| `name` | string | The name. |
+| `deleted` | bool | True when the secret was there and is gone. |
+
+```json
+{"id":1,"verb":"secret-delete","params":{"name":"API_TOKEN"}}
+```
+
+### `secret-list`
+
+List the names of the secrets on this machine and when each was set. Never a value. Over a link it needs the secrets grant; from a pane, admin.
+
+No params.
+
+| Result field | Type | Description |
+|---|---|---|
+| `secrets` | []object | One object per secret, by name: name, and set_at in Unix seconds. |
+| `total` | int | How many secrets there are. |
+
+```json
+{"id":1,"verb":"secret-list"}
+```
+
+### `secret-set`
+
+Store a secret on this machine, or replace one. The value is sealed with AES-256-GCM in the state folder; the key is a separate 0600 file in the config folder. No verb ever returns a value: it reaches an agent only as an env variable, through start-agent's secrets. Over a link it needs the secrets grant, which is never on by default; from a pane, admin.
+
+| Param | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `name` | string |  |  | The secret's name: an env name in capitals, such as API_TOKEN, not starting with TUIOS. |
+| `value` | string |  |  | The value, 1 byte to 32 KiB, with no NUL byte. |
+
+| Result field | Type | Description |
+|---|---|---|
+| `name` | string | The name that was stored. |
+| `replaced` | bool | True when a secret of that name was there and is replaced. |
+
+```json
+{"id":1,"verb":"secret-set","params":{"name":"API_TOKEN","value":"s3cr3t"}}
+```
+
 ### `select-workspace`
 
 Show a workspace. To rename or reorder workspaces, use set-workspace-name and set-workspace-order.
@@ -6025,6 +6078,7 @@ Start an agent in a new pane of a session and answer once it is ready for a prom
 | `add_dirs` | []string |  |  | More directories the agent may work in, each passed with the harness's [launch] add_dir_flag (Claude Code: --add-dir), before args. ~ is this machine's home folder. Refused for a harness with no such flag. |
 | `after_ready` | []string |  |  | Steps sent once the agent is ready, in order and before prompt: a step that is one key name (Enter, Escape, Tab, C-c) is that key, anything else is typed as text. A step is refused while the pane waits on a prompt of its own, which stops the rest. |
 | `account` | string |  |  | The Claude account to start the agent as: the name of a folder directly in ~/.claude-accounts on the machine that starts it. The agent gets CLAUDE_CONFIG_DIR set to that folder. The name is letters, digits, dot, dash and underscore, and the folder must stay inside ~/.claude-accounts after links are followed. Accepted over a link, where env is not. Refused together with CLAUDE_CONFIG_DIR in env. |
+| `secrets` | []string |  |  | Names of secrets in this machine's store (secret-set) to give the agent as env variables of the same names. Over a link it needs the secrets grant as well as open; from a pane, admin, since whoever can type into the agent's pane can read its env. An unknown name starts nothing. |
 | `grants` | []string |  |  | What the new pane may do through tuios: read, write, mail, fan, respond, files, task, admin, or none. Omit for the default of [agents.permissions], or, from a pane without admin, the calling pane's own grants. A pane may give only what it holds, and admin does not include respond. A window on another machine holds what that machine gives it. One of `read`, `write`, `mail`, `fan`, `respond`, `files`, `task`, `admin` or `none`. |
 | `repo_url` | string |  |  | The repository by its origin URL, for a caller on another machine. This daemon finds its own checkout whose origin is the same repository. Pass repo or repo_url, not both. |
 | `repos_root` | string |  |  | With repo_url, the directory on this machine to look under, and to clone into. Absolute, or starting with ~/. Omit to look under ~/src, ~/dev, ~/code, ~/projects, ~/repos, ~/git, ~/work, ~/go/src, the home directory itself and tuios's own clone directory. |
