@@ -89,6 +89,7 @@ It also has more about the verbs that need it.
 - [`layout-template`](#layout-template)
 - [`layout-tree`](#layout-tree)
 - [`link-peer`](#link-peer)
+- [`link-whoami`](#link-whoami)
 - [`list-agents`](#list-agents)
 - [`list-attention`](#list-attention)
 - [`list-buffers`](#list-buffers)
@@ -2365,6 +2366,27 @@ The connection stays open after the reply.
 
 ```json
 {"id":1,"verb":"link-peer","params":{"peer":"laptop"}}
+```
+
+### `link-whoami`
+
+Tell a linked computer who it is here: the device name its link arrived under and the grant the [hosts.NAME] table of this machine gives that name. Over a link it needs list. A local caller gets via_link false and nothing else.
+
+No params.
+
+| Result field | Type | Description |
+|---|---|---|
+| `via_link` | bool | True when the call came over a link. |
+| `peer` | string | The device name the link gave. Empty when it gave none, and then [hosts."*"] applies. |
+| `pinned` | bool | True when the name is pinned to the ssh key of the device. |
+| `allow` | []string | The capabilities the device has here, from allow in its table. |
+| `allow_source` | string | The table the allow list came from, such as [hosts.laptop]. Empty for the built-in default. |
+| `files_roots` | []string | The folders here the device may write in with the files capability. Null is the receive folder. |
+| `files_read_roots` | []string | The folders here the device may read from. Null is no limit beyond the read deny list. |
+| `here` | string | The name of this machine. |
+
+```json
+{"id":1,"verb":"link-whoami"}
 ```
 
 ### `list-agents`

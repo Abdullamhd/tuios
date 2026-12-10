@@ -1,0 +1,43 @@
+{
+  "link-whoami": {
+    "description": "Tell a linked computer who it is here: the device name its link arrived under and the grant the [hosts.NAME] table of this machine gives that name. Over a link it needs list. A local caller gets via_link false and nothing else.",
+    "params": [],
+    "returns": [
+      {
+        "name": "via_link",
+        "description": "True when the call came over a link."
+      },
+      {
+        "name": "peer",
+        "description": "The device name the link gave. Empty when it gave none, and then [hosts.\"*\"] applies."
+      },
+      {
+        "name": "pinned",
+        "description": "True when the name is pinned to the ssh key of the device."
+      },
+      {
+        "name": "allow",
+        "description": "The capabilities the device has here, from allow in its table."
+      },
+      {
+        "name": "allow_source",
+        "description": "The table the allow list came from, such as [hosts.laptop]. Empty for the built-in default."
+      },
+      {
+        "name": "files_roots",
+        "description": "The folders here the device may write in with the files capability. Null is the receive folder."
+      },
+      {
+        "name": "files_read_roots",
+        "description": "The folders here the device may read from. Null is no limit beyond the read deny list."
+      },
+      {
+        "name": "here",
+        "description": "The name of this machine."
+      }
+    ],
+    "examples": [
+      "{\"id\":1,\"verb\":\"link-whoami\"}"
+    ]
+  }
+}
