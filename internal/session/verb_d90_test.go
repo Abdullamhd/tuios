@@ -208,3 +208,10 @@ func TestStartAgentTakesAnAccountOverALink(t *testing.T) {
 	mustRefuse(t, start(d90Link(t, sp, "stranger", true), "a77x86", nil), ErrVerbForbidden, "start-agent from a pinned peer with no table")
 }
 
+// TestRestartAgentObeysTheAgentsSwitch: with agents.enabled off, restart-agent
+// is refused like resume-agent.
+func TestRestartAgentObeysTheAgentsSwitch(t *testing.T) {
+	d, sp := startTestDaemon(t)
+	d.agentsOff.Store(true)
+	mustRefuse(t, callP(dialVerb(t, sp), t, "restart-agent", map[string]any{"window": "w"}), ErrVerbAgentsDisabled, "restart-agent with agents off")
+}
