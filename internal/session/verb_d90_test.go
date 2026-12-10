@@ -255,3 +255,24 @@ func TestListAgentsReportsTheAccount(t *testing.T) {
 	}
 	mustRefuse(t, callP(d90Link(t, sp, "mute", true), t, "list-agents", map[string]any{"session": "work"}), ErrVerbForbidden, "list-agents without list")
 }
+
+// TestALinkCannotSetAnOptionThatRunsAProgram: with write a link sets plain
+// options, and never one that runs a program or names a folder (D90 ability 5).
+func TestALinkCannotSetAnOptionThatRunsAProgram(t *testing.T) {
+	d, sp := startTestDaemon(t)
+	makeSessionWithWindow(t, d, "work")
+	d.SetLinkPolicies(map[string]config.HostConfig{"desk": {Allow: config.LinkCapabilities}, "viewer": {Allow: []string{"list"}}})
+	desk := d90Link(t, sp, "desk", true)
+	result(t, callP(desk, t, "get-option", map[string]any{"key": "appearance.sidebar.enabled"}))
+	result(t, callP(desk, t, "set-option", map[string]any{"key": "appearance.sidebar.enabled", "value": "false", "no_save": true}))
+	for key := range linkRefusedOptions {
+		mustRefuse(t, callP(desk, t, "set-option", map[string]any{"key": key, "value": "x", "no_save": true}), ErrVerbForbidden, "set-option "+key+" over a link")
+	}
+	mustRefuse(t, callP(d90Link(t, sp, "viewer", true), t, "set-option", map[string]any{"key": "appearance.sidebar.enabled", "value": "true", "no_save": true}), ErrVerbForbidden, "set-option without write")
+	mustRefuse(t, callP(d90Link(t, sp, "stranger", true), t, "get-option", map[string]any{"key": "appearance.sidebar.enabled"}), ErrVerbForbidden, "get-option from a pinned peer with no table")
+	for key := range linkRefusedOptions {
+		if _, _, ok := resolveOptionPath(key); !ok {
+			t.Errorf("%s is not an option; the refusal list is out of date", key)
+		}
+	}
+}

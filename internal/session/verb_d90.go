@@ -232,3 +232,23 @@ func (d *Daemon) verbRestartAgent(cs *connState, params json.RawMessage) (any, *
 		"agent_session_id": plan.sessionID, "command": plan.command(), "stopped": stopped,
 	}, nil
 }
+
+// linkRefusedOptions are the options no linked machine may set, whatever its
+// grant: each runs a program, picks a folder tuios writes to, or opens what
+// arrives from another machine. D90 ability 5; see docs/D90_THREAT_NOTE.md.
+var linkRefusedOptions = map[string]bool{
+	"appearance.link_opener":            true,
+	"appearance.preferred_shell":        true,
+	"appearance.selection.copy_command": true,
+	"appearance.sidebar.editor":         true,
+	"notifications.agent.command":       true,
+	"launcher.gui_command":              true,
+	"agents.askpass":                    true,
+	optionAgentsEnabled:                 true,
+	"daemon.pane_log_dir":               true,
+	"daemon.resume_programs":            true,
+	"screenshot.directory":              true,
+	"recording.directory":               true,
+	"worktree.path":                     true,
+	"files.remote.open_system":          true,
+}

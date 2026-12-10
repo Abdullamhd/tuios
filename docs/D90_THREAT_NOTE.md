@@ -10,22 +10,24 @@ these words do not add code execution for such a peer. They matter for a peer
 that has `list` or `write` but not `open`, and for an audit of who may change
 what.
 
-## 5. Remote settings (`settings`)
+## 5. Remote settings (no new word)
+
+Ruling (UI lead, 10 Dec): no `settings` word. `set-option` keeps the upstream
+`write` grant.
 
 - Read: `get-option` and `list-options` stay under `list`. No change.
-- Write: `set-option` over a link needs `settings`. Today it needs only
-  `write`. This is stricter: a peer with `write` and without `settings` loses
-  remote option writes.
-- Over a link, `set-option` refuses these keys, even with `settings`. Each one
+- Write: `set-option` over a link needs `write`, as upstream.
+- Over a link, `set-option` refuses these keys always. Each one
   runs a program or names a folder that tuios writes to:
   `appearance.link_opener`, `appearance.preferred_shell`,
   `appearance.selection.copy_command`, `appearance.sidebar.editor`,
   `notifications.agent.command`, `launcher.gui_command`, `agents.askpass`,
   `agents.enabled`, `daemon.pane_log_dir`, `daemon.resume_programs`,
-  `screenshot.directory`, `recording.directory`, `worktree.path`.
+  `screenshot.directory`, `recording.directory`, `worktree.path`,
+  `files.remote.open_system`.
 - No link verb writes `[hosts.*]`, `[tailscale]` or plugin tables. A peer
   cannot raise its own grant.
-- Threat left: a peer with `settings` can change how the person's screen
+- Threat left: a peer with `write` can change how the person's screen
   looks and how notifications behave (annoyance, hidden alerts:
   `notifications.*` toggles). Accepted.
 
