@@ -215,3 +215,43 @@ func TestRestartAgentObeysTheAgentsSwitch(t *testing.T) {
 	d.agentsOff.Store(true)
 	mustRefuse(t, callP(dialVerb(t, sp), t, "restart-agent", map[string]any{"window": "w"}), ErrVerbAgentsDisabled, "restart-agent with agents off")
 }
+
+// TestListAgentsReportsTheAccount: list-agents names the account folder an
+// agent runs as, read from its env, over a link with list.
+func TestListAgentsReportsTheAccount(t *testing.T) {
+	if _, err := os.Stat("/proc/self/environ"); err != nil {
+		t.Skip("no /proc here")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.MkdirAll(filepath.Join(home, claudeAccountsDir, "b2"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	d, sp := startTestDaemon(t)
+	makeSessionWithWindow(t, d, "work")
+	d.SetLinkPolicies(map[string]config.HostConfig{"desk": {Allow: []string{"list", "open"}}, "mute": {Allow: []string{"mail"}}})
+	local := dialVerb(t, sp)
+	win := result(t, callP(local, t, "start-agent", map[string]any{"session": "work", "agent": "sleep", "args": []string{"30"}, "no_wait": true, "account": "b2"}))["window_id"]
+	plain := result(t, callP(local, t, "start-agent", map[string]any{"session": "work", "agent": "sleep", "args": []string{"31"}, "no_wait": true}))["window_id"]
+	rows := result(t, callP(d90Link(t, sp, "desk", true), t, "list-agents", map[string]any{"session": "work", "all": true}))["agents"].([]any)
+	seen := 0
+	for _, r := range rows {
+		row := r.(map[string]any)
+		switch row["window_id"] {
+		case win:
+			seen++
+			if row["account"] != "b2" {
+				t.Errorf("the agent started as b2 lists account %v", row["account"])
+			}
+		case plain:
+			seen++
+			if _, ok := row["account"]; ok {
+				t.Errorf("an agent with no account lists %v", row["account"])
+			}
+		}
+	}
+	if seen != 2 {
+		t.Fatalf("list-agents rows %v miss the two agents", rows)
+	}
+	mustRefuse(t, callP(d90Link(t, sp, "mute", true), t, "list-agents", map[string]any{"session": "work"}), ErrVerbForbidden, "list-agents without list")
+}

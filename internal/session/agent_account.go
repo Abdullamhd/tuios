@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/Gaurav-Gosain/tuios/internal/lazyre"
@@ -45,4 +46,49 @@ func resolveAccount(name string) (string, error) {
 		return "", errors.New("account " + name + " is not a folder")
 	}
 	return dir, nil
+}
+
+// accountOfConfigDir is the account name a CLAUDE_CONFIG_DIR value names, or
+// "" when it is not a folder directly in the accounts root.
+func accountOfConfigDir(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	root, err := claudeAccountsRoot()
+	if err != nil {
+		return ""
+	}
+	real, err := filepath.EvalSymlinks(filepath.Clean(dir))
+	if err != nil || filepath.Dir(real) != root {
+		return ""
+	}
+	return filepath.Base(real)
+}
+
+// paneAccount is the account a pane's agent runs as: the CLAUDE_CONFIG_DIR in
+// the env of the pane's foreground process, else of its shell, when that
+// folder is directly in ~/.claude-accounts. "" when it is not, and where
+// /proc does not exist (not Linux).
+func (d *Daemon) paneAccount(sess *Session, w WindowState) string {
+	pty := sess.GetPTY(w.PTYID)
+	if pty == nil {
+		return ""
+	}
+	shell := pty.ShellPID()
+	pids := []int{shell}
+	if pgid, ok := freshForegroundPGID(shell); ok && pgid > 0 && pgid != shell {
+		pids = []int{pgid, shell}
+	}
+	for _, pid := range pids {
+		data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/environ")
+		if err != nil {
+			continue
+		}
+		for kv := range strings.SplitSeq(string(data), "\x00") {
+			if dir, ok := strings.CutPrefix(kv, "CLAUDE_CONFIG_DIR="); ok {
+				return accountOfConfigDir(dir)
+			}
+		}
+	}
+	return ""
 }
