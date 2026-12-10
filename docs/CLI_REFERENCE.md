@@ -6198,6 +6198,20 @@ compares it with the code it computed. A refused request gets
 `{"ok": false, "error": "..."}` and an HTTP status of 400, 403, 404, 405,
 409, 410, 411, 413, 429 or 500.
 
+### `tuios unpair`
+
+Remove a device that `tuios pair` added, or any machine in the `[hosts]` table.
+
+```
+tuios unpair DEVICE
+```
+
+It removes the `[hosts.DEVICE]` table from `config.toml` and every line that
+tuios added for DEVICE to `~/.ssh/authorized_keys` (`tuios-pair:DEVICE` and
+`tuios-host=DEVICE`). A link the device has open closes at once. It is the
+same as `tuios hosts remove DEVICE`. It runs only on this machine: no linked
+machine can unpair a device here.
+
 ### `tuios hosts test`
 
 Open one link to a host and report what happened.
