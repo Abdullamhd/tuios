@@ -2203,7 +2203,7 @@ Describe one window, as the client protocol's GetWindow does: an attached client
 
 ### `hello`
 
-Handshake: report the protocol version this daemon speaks and the version range it accepts. Also tells the daemon the caller's terminal, so a session this connection later creates (new-session, switch-session's create) gets it rather than the daemon's fallback. The reply's binary is the path of the daemon's own tuios executable (what install-update replaces, and what an app copies to another computer for it); it is given only to a caller on this computer, never over a link.
+Handshake: report the protocol version this daemon speaks and the version range it accepts. Also tells the daemon the caller's terminal, so a session this connection later creates (new-session, switch-session's create) gets it rather than the daemon's fallback. The reply's binary is the path of the daemon's own tuios executable (what install-update replaces, and what an app copies to another computer for it); it is given to a caller on this computer, and over a link only when the device's grant has files or update.
 
 | Param | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -2435,7 +2435,7 @@ No params.
 | `files_roots` | []string | The folders here the device may write in with the files capability. Null is the receive folder. |
 | `files_read_roots` | []string | The folders here the device may read from. Null is no limit beyond the read deny list. |
 | `here` | string | The name of this machine. |
-| `binary` | string | The path of the daemon's own tuios executable, the one install-update replaces. Given only to a caller on this computer, never over a link. |
+| `binary` | string | The path of the daemon's own tuios executable, the one install-update replaces. Given to a caller on this computer, and over a link only when the device's grant has files or update. |
 
 ```json
 {"id":1,"verb":"link-whoami"}

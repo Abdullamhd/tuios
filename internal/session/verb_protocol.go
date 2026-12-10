@@ -3455,7 +3455,7 @@ func (d *Daemon) verbHello(cs *connState, params json.RawMessage) (any, *verbErr
 		"os":             runtime.GOOS,
 		"handoff":        HandoffVersion,
 	}
-	if bin, err := daemonBinary(); err == nil && (cs == nil || !cs.viaLink) {
+	if bin, ok := d.binaryFor(cs); ok {
 		res["binary"] = bin
 	}
 	if held := d.mailWaitingFor(cs); held != nil {

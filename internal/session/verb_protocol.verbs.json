@@ -1707,7 +1707,7 @@
     ]
   },
   "hello": {
-    "description": "Handshake: report the protocol version this daemon speaks and the version range it accepts. Also tells the daemon the caller's terminal, so a session this connection later creates (new-session, switch-session's create) gets it rather than the daemon's fallback. The reply's binary is the path of the daemon's own tuios executable (what install-update replaces, and what an app copies to another computer for it); it is given only to a caller on this computer, never over a link.",
+    "description": "Handshake: report the protocol version this daemon speaks and the version range it accepts. Also tells the daemon the caller's terminal, so a session this connection later creates (new-session, switch-session's create) gets it rather than the daemon's fallback. The reply's binary is the path of the daemon's own tuios executable (what install-update replaces, and what an app copies to another computer for it); it is given to a caller on this computer, and over a link only when the device's grant has files or update.",
     "params": [
       {
         "name": "client",

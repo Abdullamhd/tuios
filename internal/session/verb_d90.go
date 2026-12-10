@@ -128,10 +128,10 @@ func d90Verbs() map[string]verbEntry {
 
 func (d *Daemon) verbLinkWhoami(cs *connState, _ json.RawMessage) (any, *verbError) {
 	out := map[string]any{"type": "link_whoami", "via_link": false, "here": d.hostedPaneHostName()}
+	if bin, ok := d.binaryFor(cs); ok {
+		out["binary"] = bin
+	}
 	if cs == nil || !cs.viaLink {
-		if bin, err := daemonBinary(); err == nil {
-			out["binary"] = bin
-		}
 		return out, nil
 	}
 	pol := d.linkPolicy(cs)
@@ -335,4 +335,15 @@ func (d *Daemon) restartInNewPane(cs *connState, sess *Session, plan resumePlan)
 		return "", d.resumeError(sess, resumePlan{window: win, harness: plan.harness, sessionID: plan.sessionID}, err)
 	}
 	return win.ID, nil
+}
+
+func (d *Daemon) binaryFor(cs *connState) (string, bool) {
+	if cs != nil && cs.viaLink {
+		allow := d.linkPolicy(cs).Allow
+		if !slices.Contains(allow, config.LinkAllowFiles) && !slices.Contains(allow, config.LinkAllowUpdate) {
+			return "", false
+		}
+	}
+	bin, err := daemonBinary()
+	return bin, err == nil
 }

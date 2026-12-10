@@ -455,14 +455,21 @@ func TestHelloAndWhoamiNameTheDaemonBinaryOnlyHere(t *testing.T) {
 	installTarget = "/opt/x/tuios"
 	t.Cleanup(func() { installTarget = old })
 	d, sp := startTestDaemon(t)
-	d.SetLinkPolicies(map[string]config.HostConfig{"phone": {Allow: []string{"list"}}})
+	d.SetLinkPolicies(map[string]config.HostConfig{
+		"phone": {Allow: []string{"list"}}, "copier": {Allow: []string{"list", "files"}}, "updater": {Allow: []string{"list", "update"}},
+	})
 	local := dialVerb(t, sp)
 	for _, verb := range []string{"hello", "link-whoami"} {
 		if got := result(t, callP(local, t, verb, map[string]any{}))["binary"]; got != "/opt/x/tuios" {
 			t.Fatalf("local %s binary = %v", verb, got)
 		}
+		for _, peer := range []string{"copier", "updater"} {
+			if got := result(t, callP(d90Link(t, sp, peer, true), t, verb, map[string]any{}))["binary"]; got != "/opt/x/tuios" {
+				t.Fatalf("%s %s binary = %v", peer, verb, got)
+			}
+		}
 		if got, ok := result(t, callP(d90Link(t, sp, "phone", true), t, verb, map[string]any{}))["binary"]; ok {
-			t.Fatalf("link %s gave binary %v", verb, got)
+			t.Fatalf("link without files or update: %s gave binary %v", verb, got)
 		}
 	}
 }

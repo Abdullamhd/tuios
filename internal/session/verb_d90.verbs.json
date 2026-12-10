@@ -37,7 +37,7 @@
       },
       {
         "name": "binary",
-        "description": "The path of the daemon's own tuios executable, the one install-update replaces. Given only to a caller on this computer, never over a link."
+        "description": "The path of the daemon's own tuios executable, the one install-update replaces. Given to a caller on this computer, and over a link only when the device's grant has files or update."
       }
     ],
     "examples": [
