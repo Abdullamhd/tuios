@@ -1,6 +1,11 @@
 package main
 
-import "github.com/spf13/cobra"
+import (
+	"github.com/spf13/cobra"
+
+	"github.com/Gaurav-Gosain/tuios/internal/hostsetup"
+	"github.com/Gaurav-Gosain/tuios/internal/session"
+)
 
 // ponytail: unpair is hosts remove under the name a phone owner looks for;
 // hosts remove already drops the [hosts.DEVICE] table and the tuios-pair key.
@@ -20,5 +25,11 @@ It runs only on this machine. No linked machine can unpair a device here.`,
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: completeConfiguredHosts,
 		RunE:              func(_ *cobra.Command, args []string) error { return runHostRemove(args[0]) },
+	}
+}
+
+func init() {
+	session.RemoveOwnKeys = func(name string) (int, error) {
+		return hostsetup.RemoveAuthorizedKeys(hostsetup.AuthorizedKeysPath(), name)
 	}
 }

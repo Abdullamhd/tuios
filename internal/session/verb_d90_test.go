@@ -2,6 +2,8 @@ package session
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -74,4 +76,43 @@ func TestComputerLoadSaysIfThereIsRoom(t *testing.T) {
 	}
 	mustRefuse(t, callP(d90Link(t, sp, "mute", false), t, "computer-load", nil), ErrVerbForbidden, "computer-load without list")
 	mustRefuse(t, callP(d90Link(t, sp, "stranger", true), t, "computer-load", nil), ErrVerbForbidden, "computer-load from a pinned peer with no table")
+}
+
+// TestUnpairSelfRemovesOnlyTheCallersOwnAccess: a pinned device gives up its
+// own table and key lines; every other table and key stays.
+func TestUnpairSelfRemovesOnlyTheCallersOwnAccess(t *testing.T) {
+	cfgPath := filepath.Join(t.TempDir(), "config.toml")
+	const cfg = "[hosts.phone]\nallow = [\"list\"]\n\n[hosts.laptop]\nallow = [\"list\", \"write\"]\n"
+	if err := os.WriteFile(cfgPath, []byte(cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var removedKeys []string
+	old := RemoveOwnKeys
+	RemoveOwnKeys = func(name string) (int, error) { removedKeys = append(removedKeys, name); return 1, nil }
+	t.Cleanup(func() { RemoveOwnKeys = old })
+	d, sp := startTestDaemonWith(t, &DaemonConfig{ConfigPath: cfgPath})
+	d.SetLinkPolicies(map[string]config.HostConfig{"phone": {Allow: []string{"list"}}, "laptop": {Allow: []string{"list", "write"}}})
+
+	mustRefuse(t, callP(d90Link(t, sp, "laptop", false), t, "unpair-self", nil), ErrVerbForbidden, "unpair-self under a name that is not pinned")
+	mustRefuse(t, callP(dialVerb(t, sp), t, "unpair-self", nil), ErrVerbForbidden, "unpair-self from this machine")
+
+	got := result(t, callP(d90Link(t, sp, "phone", true), t, "unpair-self", nil))
+	if got["peer"] != "phone" || got["table_removed"] != true {
+		t.Fatalf("unpair-self = %v", got)
+	}
+	if !slices.Equal(removedKeys, []string{"phone"}) {
+		t.Errorf("key lines removed for %v, want only phone", removedKeys)
+	}
+	hosts, err := config.HostsInFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := hosts["phone"]; ok {
+		t.Error("[hosts.phone] is still in the config")
+	}
+	if h, ok := hosts["laptop"]; !ok || !slices.Equal(h.Allow, []string{"list", "write"}) {
+		t.Errorf("[hosts.laptop] changed: %+v", hosts["laptop"])
+	}
+	mustRefuse(t, callP(d90Link(t, sp, "phone", true), t, "link-whoami", nil), ErrVerbForbidden, "a call from the unpaired device")
+	result(t, callP(d90Link(t, sp, "laptop", true), t, "link-whoami", nil))
 }

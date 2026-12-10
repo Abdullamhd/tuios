@@ -261,6 +261,7 @@ It also has more about the verbs that need it.
 - [`trp-token-list`](#trp-token-list)
 - [`trp-token-revoke`](#trp-token-revoke)
 - [`unlock-worktree`](#unlock-worktree)
+- [`unpair-self`](#unpair-self)
 - [`unsubscribe`](#unsubscribe)
 - [`verify-fan`](#verify-fan)
 - [`wait-dir`](#wait-dir)
@@ -6788,6 +6789,22 @@ Unlock a worktree session's worktree with git worktree unlock. An agent locks a 
 
 ```json
 {"id":1,"verb":"unlock-worktree","params":{"session":"api-feat-retry","force":true}}
+```
+
+### `unpair-self`
+
+Let a linked device give up its own access here: its [hosts.NAME] table in the config and the lines tuios added for it to authorized_keys go, and then the link closes. Only a link whose name is pinned to its ssh key may call it, and it removes that name only. No device can remove another one; on this machine, tuios unpair DEVICE does that.
+
+No params.
+
+| Result field | Type | Description |
+|---|---|---|
+| `peer` | string | The device name that was removed. |
+| `table_removed` | bool | True when a [hosts.NAME] table was in the config and is gone. |
+| `keys_removed` | int | How many authorized_keys lines were removed. |
+
+```json
+{"id":1,"verb":"unpair-self"}
 ```
 
 ### `unsubscribe`

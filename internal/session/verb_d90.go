@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"slices"
 	"strconv"
+	"time"
+
+	"github.com/Gaurav-Gosain/tuios/internal/config"
 )
 
 // d90Verbs are the PLAN D90 abilities that a linked computer reaches.
@@ -23,6 +26,16 @@ func d90Verbs() map[string]verbEntry {
 				{Name: "here", Type: "string"},
 			},
 			handler: (*Daemon).verbLinkWhoami,
+		},
+		"unpair-self": {
+			scope: scopeDeny,
+			link:  needNothing,
+			returns: []verbParam{
+				{Name: "peer", Type: "string"},
+				{Name: "table_removed", Type: "bool"},
+				{Name: "keys_removed", Type: "int"},
+			},
+			handler: (*Daemon).verbUnpairSelf,
 		},
 		"computer-load": {
 			scope: scopeOpen,
@@ -103,4 +116,49 @@ func (d *Daemon) verbComputerLoad(_ *connState, _ json.RawMessage) (any, *verbEr
 		"mem_pct": l.MemPct, "agents": agents, "agents_working": l.Working, "agents_starting": l.Starting,
 		"cap": capAt, "room": why == "", "why": why,
 	}, nil
+}
+
+// RemoveOwnKeys takes the lines tuios added for a device out of authorized_keys
+// and says how many. cmd/tuios sets it to hostsetup's remover, which this
+// package cannot import.
+var RemoveOwnKeys func(name string) (int, error)
+
+// verbUnpairSelf lets a linked device give up its own access here: its
+// [hosts.NAME] table and its own authorized_keys lines go, then the link
+// closes. Only a pinned name counts, since a name a link merely claims could
+// be another device's. A device can never remove another one.
+func (d *Daemon) verbUnpairSelf(cs *connState, _ json.RawMessage) (any, *verbError) {
+	if cs == nil || !cs.viaLink {
+		return nil, newVerbError(ErrVerbForbidden, "unpair-self is for a linked device. On this machine run tuios unpair DEVICE")
+	}
+	cs.mu.Lock()
+	peer, pinned := cs.linkPeer, cs.linkPinned
+	cs.mu.Unlock()
+	if !pinned || peer == "" || peer == config.LinkPolicyDefaultName {
+		return nil, newVerbError(ErrVerbForbidden, "unpair-self needs a link whose name is pinned to its ssh key. Nothing was removed")
+	}
+	if d.configPath == "" || RemoveOwnKeys == nil {
+		return nil, newVerbError(ErrVerbInternal, "this daemon cannot edit its config or keys. Nothing was removed")
+	}
+	n, err := RemoveOwnKeys(peer)
+	if err != nil {
+		return nil, newVerbError(ErrVerbInternal, "cannot remove the key: "+err.Error()+". Nothing was removed")
+	}
+	removed, err := config.RemoveHostFromFile(d.configPath, peer)
+	if err != nil {
+		return nil, newVerbError(ErrVerbInternal, "the key is removed, but the [hosts."+peer+"] table is not: "+err.Error())
+	}
+	if t := d.linkPolicies.Load(); t != nil {
+		next := map[string]config.HostConfig{}
+		for k, v := range *t {
+			if k != peer {
+				next[k] = v
+			}
+		}
+		d.SetLinkPolicies(next)
+	}
+	LogBasic("Link %s: device %s unpaired itself (%d key lines, table %v)", cs.clientID, peer, n, removed)
+	// ponytail: close a moment after the reply is written; a reply hook if this races.
+	time.AfterFunc(500*time.Millisecond, func() { _ = cs.conn.Close() })
+	return map[string]any{"type": "unpaired_self", "peer": peer, "table_removed": removed, "keys_removed": n}, nil
 }

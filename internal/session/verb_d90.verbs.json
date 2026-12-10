@@ -92,5 +92,26 @@
     "examples": [
       "{\"id\":1,\"verb\":\"computer-load\"}"
     ]
+  },
+  "unpair-self": {
+    "description": "Let a linked device give up its own access here: its [hosts.NAME] table in the config and the lines tuios added for it to authorized_keys go, and then the link closes. Only a link whose name is pinned to its ssh key may call it, and it removes that name only. No device can remove another one; on this machine, tuios unpair DEVICE does that.",
+    "params": [],
+    "returns": [
+      {
+        "name": "peer",
+        "description": "The device name that was removed."
+      },
+      {
+        "name": "table_removed",
+        "description": "True when a [hosts.NAME] table was in the config and is gone."
+      },
+      {
+        "name": "keys_removed",
+        "description": "How many authorized_keys lines were removed."
+      }
+    ],
+    "examples": [
+      "{\"id\":1,\"verb\":\"unpair-self\"}"
+    ]
   }
 }
