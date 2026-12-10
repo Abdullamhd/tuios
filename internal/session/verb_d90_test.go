@@ -21,7 +21,6 @@ func linkPinnedPeer(t *testing.T, c *verbConn, peer string) map[string]any {
 	return c.call(t, `{"id":0,"verb":"link-peer","params":`+string(raw)+`}`)
 }
 
-// d90Link opens a link that names peer, pinned or not.
 func d90Link(t *testing.T, sp, peer string, pinned bool) *verbConn {
 	t.Helper()
 	c := dialLink(t, sp)
@@ -369,7 +368,9 @@ func TestTheSecretStoreNeverReturnsAValue(t *testing.T) {
 	mustRefuse(t, callP(dialLink(t, sp), t, "secret-set", set), ErrVerbForbidden, "secret-set with the default grant")
 	mustRefuse(t, callP(d90Link(t, sp, "opener", true), t, "secret-set", set), ErrVerbForbidden, "secret-set without secrets")
 	mustRefuse(t, callP(d90Link(t, sp, "stranger", true), t, "secret-list", nil), ErrVerbForbidden, "secret-list from a pinned peer with no table")
-	mustRefuse(t, callP(vault, t, "secret-set", map[string]any{"name": "TUIOS_X", "value": "x"}), ErrVerbInvalidParams, "a TUIOS name")
+	for _, bad := range []string{"TUIOS_X_TOKEN", "LD_PRELOAD", "CLAUDE_CONFIG_DIR", "PATH", "GIT_ASKPASS", "NODE_OPTIONS", "_TOKEN", "api_token"} {
+		mustRefuse(t, callP(vault, t, "secret-set", map[string]any{"name": bad, "value": "x"}), ErrVerbInvalidParams, "the secret name "+bad)
+	}
 	result(t, callP(vault, t, "secret-set", set))
 
 	raw, _ := json.Marshal(callP(vault, t, "secret-list", nil))
@@ -387,17 +388,64 @@ func TestTheSecretStoreNeverReturnsAValue(t *testing.T) {
 	}
 
 	start := func(c *verbConn, names []string) map[string]any {
-		return callP(c, t, "start-agent", map[string]any{"session": "work", "agent": "sh", "args": []string{"-c", "echo T=$API_TOKEN; sleep 30"}, "no_wait": true, "secrets": names})
+		return callP(c, t, "start-agent", map[string]any{"session": "work", "agent": "sh", "args": []string{"-c", "echo LEN=${#API_TOKEN}; sleep 30"}, "no_wait": true, "secrets": names})
 	}
 	mustRefuse(t, start(d90Link(t, sp, "opener", true), []string{"API_TOKEN"}), ErrVerbForbidden, "start-agent with secrets without the grant")
 	mustRefuse(t, start(vault, []string{"NOPE"}), ErrVerbInvalidParams, "an unknown secret")
 	win := result(t, start(vault, []string{"API_TOKEN"}))["window_id"].(string)
-	waitPaneHolds(t, dialVerb(t, sp), "work", win, "T="+value)
+	waitPaneHolds(t, dialVerb(t, sp), "work", win, "LEN=24")
+	for _, env := range []string{"XDG_STATE_HOME", "XDG_RUNTIME_DIR", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"} {
+		root := os.Getenv(env)
+		if root == "" {
+			continue
+		}
+		_ = filepath.WalkDir(root, func(path string, e os.DirEntry, err error) error {
+			if err != nil || !e.Type().IsRegular() {
+				return nil
+			}
+			if data, _ := os.ReadFile(path); bytes.Contains(data, []byte(value)) {
+				t.Errorf("%s holds the secret's value in clear", path)
+			}
+			return nil
+		})
+	}
 
 	if got := result(t, callP(vault, t, "secret-delete", map[string]any{"name": "API_TOKEN"})); got["deleted"] != true {
 		t.Errorf("secret-delete = %v", got)
 	}
 	if got := result(t, callP(vault, t, "secret-list", nil)); got["total"] != float64(0) {
 		t.Errorf("after delete, secret-list = %v", got)
+	}
+}
+
+// TestRestartAgentMovesAnAgentThatIsItsPanesProgram: start-agent runs the
+// agent as the pane's own program, so restart opens a new pane on the same
+// conversation and ends the old one.
+func TestRestartAgentMovesAnAgentThatIsItsPanesProgram(t *testing.T) {
+	echoHarness(t)
+	d, sp := startTestDaemon(t)
+	makeSessionWithWindow(t, d, "work")
+	d.resumeAgents = resumeModeOff
+	d.SetLinkPolicies(map[string]config.HostConfig{"phone": {Allow: []string{"list", "open", "write"}}, "typer": {Allow: []string{"list", "write"}}})
+	local := dialVerb(t, sp)
+	old := result(t, callP(local, t, "start-agent", map[string]any{"session": "work", "agent": "sleep", "args": []string{"300"}, "no_wait": true}))["window_id"].(string)
+	result(t, callP(local, t, "set-agent-session", map[string]any{"session": "work", "window": old, "harness": "echoer", "agent_session_id": "c0nv-1"}))
+	params := map[string]any{"session": "work", "window": old}
+	mustRefuse(t, callP(d90Link(t, sp, "typer", true), t, "restart-agent", params), ErrVerbForbidden, "moving an agent to a new pane without open")
+	got := result(t, callP(d90Link(t, sp, "phone", true), t, "restart-agent", params))
+	win, _ := got["window_id"].(string)
+	if got["replaced"] != old || win == "" || win == old || got["stopped"] != true {
+		t.Fatalf("restart-agent = %v", got)
+	}
+	waitPaneHolds(t, local, "work", win, "resumed-c0nv-1")
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if _, err := findWindowStateIndex(d.manager.GetSession("work").GetState().Windows, old); err != nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the old pane is still open")
+		}
+		time.Sleep(25 * time.Millisecond)
 	}
 }

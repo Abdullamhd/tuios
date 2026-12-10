@@ -2,14 +2,15 @@ package session
 
 import (
 	"encoding/json"
+	"os"
 	"slices"
 	"strconv"
 	"time"
 
 	"github.com/Gaurav-Gosain/tuios/internal/config"
+	"github.com/Gaurav-Gosain/tuios/internal/jsonx"
 )
 
-// d90Verbs are the PLAN D90 abilities that a linked computer reaches.
 func d90Verbs() map[string]verbEntry {
 	return map[string]verbEntry{
 		"link-whoami": {
@@ -46,6 +47,7 @@ func d90Verbs() map[string]verbEntry {
 			},
 			returns: []verbParam{
 				{Name: "window_id", Type: "string"},
+				{Name: "replaced", Type: "string"},
 				{Name: "harness", Type: "string"},
 				{Name: "agent_session_id", Type: "string"},
 				{Name: "command", Type: "string"},
@@ -123,8 +125,6 @@ func d90Verbs() map[string]verbEntry {
 	}
 }
 
-// verbLinkWhoami tells a link the device name it arrived under and the grant
-// this machine gives that name. A local caller gets via_link false.
 func (d *Daemon) verbLinkWhoami(cs *connState, _ json.RawMessage) (any, *verbError) {
 	out := map[string]any{"type": "link_whoami", "via_link": false, "here": d.hostedPaneHostName()}
 	if cs == nil || !cs.viaLink {
@@ -148,9 +148,6 @@ func (d *Daemon) verbLinkWhoami(cs *connState, _ json.RawMessage) (any, *verbErr
 	return out, nil
 }
 
-// verbComputerLoad says how busy this computer is and whether it has room for
-// one more agent, by the same gates place-agent uses: memory at
-// poolMemFull and the agent cap.
 func (d *Daemon) verbComputerLoad(_ *connState, _ json.RawMessage) (any, *verbError) {
 	l := d.poolLoadNow()
 	agents := 0
@@ -188,10 +185,6 @@ func (d *Daemon) verbComputerLoad(_ *connState, _ json.RawMessage) (any, *verbEr
 // package cannot import.
 var RemoveOwnKeys func(name string) (int, error)
 
-// verbUnpairSelf lets a linked device give up its own access here: its
-// [hosts.NAME] table and its own authorized_keys lines go, then the link
-// closes. Only a pinned name counts, since a name a link merely claims could
-// be another device's. A device can never remove another one.
 func (d *Daemon) verbUnpairSelf(cs *connState, _ json.RawMessage) (any, *verbError) {
 	if cs == nil || !cs.viaLink {
 		return nil, newVerbError(ErrVerbForbidden, "unpair-self is for a linked device. On this machine run tuios unpair DEVICE")
@@ -223,15 +216,10 @@ func (d *Daemon) verbUnpairSelf(cs *connState, _ json.RawMessage) (any, *verbErr
 		d.SetLinkPolicies(next)
 	}
 	LogBasic("Link %s: device %s unpaired itself (%d key lines, table %v)", cs.clientID, peer, n, removed)
-	// ponytail: close a moment after the reply is written; a reply hook if this races.
 	time.AfterFunc(500*time.Millisecond, func() { _ = cs.conn.Close() })
 	return map[string]any{"type": "unpaired_self", "peer": peer, "table_removed": removed, "keys_removed": n}, nil
 }
 
-// verbRestartAgent stops the agent that runs in a pane's shell and starts it
-// again on the same conversation: SIGTERM to the foreground process group,
-// then the resume command once the shell has its prompt back. A pane whose
-// own program is the agent has no shell to type into, so it is refused.
 func (d *Daemon) verbRestartAgent(cs *connState, params json.RawMessage) (any, *verbError) {
 	var p struct {
 		Session string `json:"session"`
@@ -258,36 +246,37 @@ func (d *Daemon) verbRestartAgent(cs *connState, params json.RawMessage) (any, *
 	if err != nil {
 		return nil, newVerbError(ErrVerbWindowNotFound, err.Error())
 	}
-	stopped := false
+	stopped, window, replaced := false, plan.window.ID, ""
+	if !pty.ownShell {
+		win, verr := d.restartInNewPane(cs, sess, plan)
+		if verr != nil {
+			return nil, verr
+		}
+		return map[string]any{
+			"type": "agent_restarted", "window_id": win, "replaced": plan.window.ID, "harness": plan.harness,
+			"agent_session_id": plan.sessionID, "command": plan.command(), "stopped": true,
+		}, nil
+	}
 	if !shellHoldsForeground(pty, plan.window) {
 		shell := pty.ShellPID()
 		pgid, ok := freshForegroundPGID(shell)
 		if !ok || pgid <= 0 || pgid == shell {
-			return nil, hintedVerbError(ErrVerbNotResumable, "the agent is the pane's own program, so no shell is left to start it again", &VerbHint{
-				Verb:   "start-agent",
-				Detail: "Nothing was stopped. Close the pane and start the agent again with start-agent, or resume it with resume-agent and conversation.",
-			})
+			return nil, newVerbError(ErrVerbNotReady, "cannot tell which process runs in the pane, so nothing was stopped")
 		}
 		if err := signalGroup(pgid); err != nil {
 			return nil, newVerbError(ErrVerbInternal, "cannot stop the agent: "+err.Error())
 		}
 		stopped = true
 	}
-	if err := d.typeResumeWhenReady(sess, pty, plan.window.ID); err != nil {
+	if err := d.typeResumeWhenReady(sess, pty, window); err != nil {
 		return nil, d.resumeError(sess, plan, err)
 	}
 	return map[string]any{
-		"type": "agent_restarted", "window_id": plan.window.ID, "harness": plan.harness,
+		"type": "agent_restarted", "window_id": window, "replaced": replaced, "harness": plan.harness,
 		"agent_session_id": plan.sessionID, "command": plan.command(), "stopped": stopped,
 	}, nil
 }
 
-// linkRefusedOptions are the options no linked machine may set, whatever its
-// grant, though their values come from a closed set: each runs a program,
-// resumes one, or opens what arrives from another machine. Every free-text
-// option is refused over a link too (linkMaySetOption), so a new option that
-// takes a command or a path is refused until someone decides otherwise.
-// D90 ability 5; see docs/D90_THREAT_NOTE.md.
 var linkRefusedOptions = map[string]bool{
 	"agents.askpass":           true,
 	optionAgentsEnabled:        true,
@@ -296,12 +285,50 @@ var linkRefusedOptions = map[string]bool{
 	"files.remote.open_system": true,
 }
 
-// linkMaySetOption is fail closed: a link sets only a bool or a number, or a
-// string the option checks against a closed set, a colour, a theme or a glyph
-// set, and never one in linkRefusedOptions.
 func linkMaySetOption(opt config.Option, path string) bool {
 	if linkRefusedOptions[path] {
 		return false
 	}
 	return opt.Type != "string" || len(opt.Accepted) > 0 || opt.Color || opt.Theme || opt.GlyphSet
+}
+
+func (d *Daemon) restartInNewPane(cs *connState, sess *Session, plan resumePlan) (string, *verbError) {
+	old := plan.window
+	admit, _ := jsonx.Marshal(map[string]any{"session": sess.Name(), "cwd": old.Cwd})
+	if _, _, verr := d.admitVerb(cs, "new-window", admit); verr != nil {
+		return "", verr
+	}
+	cwd := old.Cwd
+	if _, err := os.Stat(cwd); err != nil {
+		cwd = ""
+	}
+	win, verr, err := d.addWindowFor(cs, "restart-agent", sess, NewWindowOptions{Cwd: cwd, Workspace: old.Workspace},
+		func(ptyID string) { d.notifyPTYClosed(sess.ID, ptyID) })
+	if verr != nil {
+		return "", verr
+	}
+	if err != nil {
+		return "", newWindowErr(err, sess, old.Workspace)
+	}
+	_ = sess.mutateState(func(st *SessionState) error {
+		idx, err := findWindowStateIndex(st.Windows, win.ID)
+		if err != nil {
+			return err
+		}
+		w := &st.Windows[idx]
+		w.AgentSessionID, w.AgentSessionHarness, w.AgentFlags = plan.sessionID, plan.harness, old.AgentFlags
+		return nil
+	})
+	pty := sess.GetPTY(win.PTYID)
+	if pty == nil {
+		return "", newVerbError(ErrVerbPTYNotFound, "the new pane closed. The old agent was not stopped")
+	}
+	onExit := func(ptyID string) { d.notifyPTYClosed(sess.ID, ptyID) }
+	if _, err := d.executeDaemonCommandEnv(sess, "CloseWindow", []string{old.ID}, NewWindowOptions{closeAskedBy: d.askerOf(cs) + " (restart-agent)"}, onExit); err != nil {
+		return "", newVerbError(ErrVerbInternal, "the new pane "+win.ID+" is open, but the old pane was not closed: "+err.Error())
+	}
+	if err := d.typeResumeWhenReady(sess, pty, win.ID); err != nil {
+		return "", d.resumeError(sess, resumePlan{window: win, harness: plan.harness, sessionID: plan.sessionID}, err)
+	}
+	return win.ID, nil
 }

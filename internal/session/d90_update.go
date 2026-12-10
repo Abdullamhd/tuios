@@ -1,6 +1,7 @@
 package session
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"debug/elf"
 	"debug/macho"
@@ -18,15 +19,8 @@ import (
 	"github.com/Gaurav-Gosain/tuios/internal/atomicfile"
 )
 
-// installTarget is the tuios binary install-update replaces. Tests point it
-// at a temporary file; empty is the daemon's own executable.
 var installTarget string
 
-// verbInstallUpdate installs a tuios binary that is already on this machine,
-// such as one a linked computer sent with tuios cp, over the installed tuios.
-// It checks the sha256 the caller gives and that the file is built for this
-// system, and never runs it. The running daemon keeps its version: moving it
-// is for the person (daemon-upgrade is refused over a link). D90 ability 6.
 func (d *Daemon) verbInstallUpdate(cs *connState, params json.RawMessage) (any, *verbError) {
 	var p struct {
 		Path   string `json:"path"`
@@ -70,7 +64,7 @@ func (d *Daemon) verbInstallUpdate(cs *connState, params json.RawMessage) (any, 
 	if got := hex.EncodeToString(sum[:]); got != want {
 		return nil, invalidParam("sha256", "the file's sha256 is "+got+", not the one given. Nothing was installed")
 	}
-	if err := checkBinaryForHere(src); err != nil {
+	if err := checkBinaryForHere(data); err != nil {
 		return nil, invalidParam("path", err.Error()+". Nothing was installed")
 	}
 	if err := atomicfile.Write(target, data, 0o755, true); err != nil {
@@ -102,13 +96,12 @@ func readRegular(path string, limit int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(f, limit))
 }
 
-// checkBinaryForHere reads the executable header: the format and CPU must be
-// this machine's.
-func checkBinaryForHere(path string) error {
+func checkBinaryForHere(data []byte) error {
+	r := bytes.NewReader(data)
 	wrong := errors.New("the file is not a " + runtime.GOOS + "/" + runtime.GOARCH + " executable")
 	switch runtime.GOOS {
 	case "linux":
-		f, err := elf.Open(path)
+		f, err := elf.NewFile(r)
 		if err != nil {
 			return wrong
 		}
@@ -118,7 +111,7 @@ func checkBinaryForHere(path string) error {
 			return wrong
 		}
 	case "darwin":
-		f, err := macho.Open(path)
+		f, err := macho.NewFile(r)
 		if err != nil {
 			return wrong
 		}
@@ -128,7 +121,7 @@ func checkBinaryForHere(path string) error {
 			return wrong
 		}
 	case "windows":
-		f, err := pe.Open(path)
+		f, err := pe.NewFile(r)
 		if err != nil {
 			return wrong
 		}

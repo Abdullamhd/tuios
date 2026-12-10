@@ -7,8 +7,6 @@ import (
 	"github.com/Gaurav-Gosain/tuios/internal/session"
 )
 
-// ponytail: unpair is hosts remove under the name a phone owner looks for;
-// hosts remove already drops the [hosts.DEVICE] table and the tuios-pair key.
 func newUnpairCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "unpair DEVICE",

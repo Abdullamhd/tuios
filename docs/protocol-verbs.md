@@ -4510,7 +4510,7 @@ Answer the prompt an agent is blocked on, with the keys its harness's manifest d
 
 ### `restart-agent`
 
-Stop the agent that runs in a pane's shell and start it again on the same conversation: SIGTERM to the pane's foreground process group, then the harness's resume command (as resume-agent types it) once the shell has its prompt back. The pane needs a recorded conversation (agent_session_id). A pane whose own program is the agent has no shell left and is refused, with nothing stopped. Over a link it needs write; from a pane, the admin grant.
+Stop an agent and start it again on the same conversation (the pane's agent_session_id). An agent typed into a pane's shell gets SIGTERM to its foreground process group, and the harness's resume command (as resume-agent types it) once the shell has its prompt back, in the same pane. An agent that is the pane's own program, as start-agent runs one, ends with its pane: a new shell pane opens first in the same workspace and folder, then the old pane is closed, which ends its agent, and the resume command is typed in the new pane, whose id is window_id. Over a link it needs write, and open as well for an agent that is its pane's program; from a pane, admin. Stopping an agent typed into a shell is not supported on Windows.
 
 | Param | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -4519,7 +4519,8 @@ Stop the agent that runs in a pane's shell and start it again on the same conver
 
 | Result field | Type | Description |
 |---|---|---|
-| `window_id` | string | The pane's window id. |
+| `window_id` | string | The pane the agent runs in now. |
+| `replaced` | string | The old pane, when the agent moved to a new one; empty when it restarted in place. |
 | `harness` | string | The harness that was resumed. |
 | `agent_session_id` | string | The conversation it resumed. |
 | `command` | string | The resume command that was typed. |

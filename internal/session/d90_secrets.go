@@ -18,16 +18,9 @@ import (
 
 	"github.com/Gaurav-Gosain/tuios/internal/atomicfile"
 	"github.com/Gaurav-Gosain/tuios/internal/config"
+	"github.com/Gaurav-Gosain/tuios/internal/jsonx"
 )
 
-// The secret store (D90 ability 8). Values are sealed with AES-256-GCM in
-// secrets.enc in the state folder; the key is secrets.key in the config
-// folder. Both are 0600. No verb returns a value: one leaves the store only as
-// an env variable of an agent start-agent starts with secrets. This keeps the
-// values out of a backup or a copy of either folder; a program that runs as
-// this user can read both files. See docs/D90_THREAT_NOTE.md.
-// ponytail: one file, read and sealed whole on each change; fine for tens of
-// secrets, a real KV store if it grows to thousands.
 var (
 	secretStoreFile = func() string { return filepath.Join(xdg.StateHome, "tuios", "secrets.enc") }
 	secretKeyFile   = func() string { return filepath.Join(xdg.ConfigHome, "tuios", "secrets.key") }
@@ -71,7 +64,6 @@ func secretGCM(key []byte) (cipher.AEAD, error) {
 	return cipher.NewGCM(b)
 }
 
-// loadSecrets reads the store. A store that does not exist is empty.
 func loadSecrets() (map[string]secretEntry, error) {
 	sealed, err := os.ReadFile(secretStoreFile())
 	if errors.Is(err, fs.ErrNotExist) {
@@ -96,7 +88,7 @@ func loadSecrets() (map[string]secretEntry, error) {
 		return nil, errors.New("the secret store does not open with its key")
 	}
 	out := map[string]secretEntry{}
-	return out, json.Unmarshal(plain, &out)
+	return out, jsonx.Unmarshal(plain, &out)
 }
 
 func saveSecrets(m map[string]secretEntry) error {
@@ -108,7 +100,7 @@ func saveSecrets(m map[string]secretEntry) error {
 	if err != nil {
 		return err
 	}
-	plain, err := json.Marshal(m)
+	plain, err := jsonx.Marshal(m)
 	if err != nil {
 		return err
 	}
@@ -123,9 +115,12 @@ func saveSecrets(m map[string]secretEntry) error {
 	return atomicfile.WritePrivate(path, g.Seal(nonce, nonce, plain, nil), true)
 }
 
+var secretSuffixes = []string{"_TOKEN", "_KEY", "_SECRET", "_PASSWORD", "_PAT", "_CREDENTIALS"}
+
 func checkSecretName(name string) *verbError {
-	if !envNameRE().MatchString(name) || strings.HasPrefix(name, "TUIOS") || name != strings.ToUpper(name) {
-		return invalidParam("name", "a secret name is an env name in capitals, such as API_TOKEN, not starting with TUIOS")
+	if !envNameRE().MatchString(name) || strings.HasPrefix(name, "TUIOS") || name != strings.ToUpper(name) ||
+		!slices.ContainsFunc(secretSuffixes, func(suf string) bool { return strings.HasSuffix(name, suf) && len(name) > len(suf) }) {
+		return invalidParam("name", "a secret name is an env name in capitals that ends in "+strings.Join(secretSuffixes, ", ")+", such as GITHUB_TOKEN, and does not start with TUIOS")
 	}
 	return nil
 }
@@ -211,19 +206,21 @@ func (d *Daemon) verbSecretDelete(_ *connState, params json.RawMessage) (any, *v
 	return map[string]any{"type": "secret_deleted", "name": p.Name, "deleted": had}, nil
 }
 
-// secretEnv gives NAME=value for each name, for start-agent. A caller over a
-// link needs the secrets grant, and a pane needs the admin grant: the agent's
-// env is readable by whoever can type into its pane.
 func (d *Daemon) secretEnv(cs *connState, names []string) ([]string, *verbError) {
 	if len(names) == 0 {
 		return nil, nil
 	}
-	if cs != nil && cs.viaLink {
+	switch {
+	case cs != nil && (cs.paneOnly || cs.scope.Load() != nil):
+		return nil, newVerbError(ErrVerbForbidden, "start-agent with secrets is refused on a restricted connection")
+	case cs != nil && cs.viaLink:
 		if verr := d.checkLinkCaps(cs, "start-agent with secrets", []string{config.LinkAllowSecrets}); verr != nil {
 			return nil, verr
 		}
-	} else if pa := d.paneAuthority(cs); pa != nil && !pa.grants.Has(GrantAdmin) {
-		return nil, newVerbError(ErrVerbForbidden, "start-agent with secrets needs the admin grant from a pane")
+	default:
+		if pa := d.paneAuthority(cs); pa != nil && !pa.grants.Has(GrantAdmin) {
+			return nil, newVerbError(ErrVerbForbidden, "start-agent with secrets needs the admin grant from a pane")
+		}
 	}
 	secretMu.Lock()
 	m, err := loadSecrets()

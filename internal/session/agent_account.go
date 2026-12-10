@@ -10,8 +10,6 @@ import (
 	"github.com/Gaurav-Gosain/tuios/internal/lazyre"
 )
 
-// claudeAccountsDir is the folder that holds one Claude config folder per
-// account. start-agent's account names a folder in it, and nothing else.
 const claudeAccountsDir = ".claude-accounts"
 
 var accountNamePattern = lazyre.New(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -24,9 +22,6 @@ func claudeAccountsRoot() (string, error) {
 	return filepath.EvalSymlinks(filepath.Join(home, claudeAccountsDir))
 }
 
-// resolveAccount turns an account name into its config folder, checked: a
-// plain name, a folder that exists, and still inside the accounts root after
-// every link is followed.
 func resolveAccount(name string) (string, error) {
 	if !accountNamePattern().MatchString(name) || strings.Contains(name, "..") {
 		return "", errors.New("an account is a folder name of letters, digits, dot, dash and underscore, at most 64, not starting with a dot")
@@ -48,8 +43,6 @@ func resolveAccount(name string) (string, error) {
 	return dir, nil
 }
 
-// accountOfConfigDir is the account name a CLAUDE_CONFIG_DIR value names, or
-// "" when it is not a folder directly in the accounts root.
 func accountOfConfigDir(dir string) string {
 	if dir == "" {
 		return ""
@@ -65,10 +58,6 @@ func accountOfConfigDir(dir string) string {
 	return filepath.Base(real)
 }
 
-// paneAccount is the account a pane's agent runs as: the CLAUDE_CONFIG_DIR in
-// the env of the pane's foreground process, else of its shell, when that
-// folder is directly in ~/.claude-accounts. "" when it is not, and where
-// /proc does not exist (not Linux).
 func (d *Daemon) paneAccount(sess *Session, w WindowState) string {
 	pty := sess.GetPTY(w.PTYID)
 	if pty == nil {
