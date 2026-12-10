@@ -53,6 +53,21 @@ func d90Verbs() map[string]verbEntry {
 			},
 			handler: (*Daemon).verbRestartAgent,
 		},
+		"install-update": {
+			scope: scopeDeny,
+			link:  needUpdate,
+			params: []verbParam{
+				{Name: "path", Type: "string"},
+				{Name: "sha256", Type: "string"},
+			},
+			returns: []verbParam{
+				{Name: "installed", Type: "string"},
+				{Name: "sha256", Type: "string"},
+				{Name: "daemon_version", Type: "string"},
+				{Name: "restart_needed", Type: "bool"},
+			},
+			handler: (*Daemon).verbInstallUpdate,
+		},
 		"computer-load": {
 			scope: scopeOpen,
 			link:  needList,
@@ -234,21 +249,25 @@ func (d *Daemon) verbRestartAgent(cs *connState, params json.RawMessage) (any, *
 }
 
 // linkRefusedOptions are the options no linked machine may set, whatever its
-// grant: each runs a program, picks a folder tuios writes to, or opens what
-// arrives from another machine. D90 ability 5; see docs/D90_THREAT_NOTE.md.
+// grant, though their values come from a closed set: each runs a program,
+// resumes one, or opens what arrives from another machine. Every free-text
+// option is refused over a link too (linkMaySetOption), so a new option that
+// takes a command or a path is refused until someone decides otherwise.
+// D90 ability 5; see docs/D90_THREAT_NOTE.md.
 var linkRefusedOptions = map[string]bool{
-	"appearance.link_opener":            true,
-	"appearance.preferred_shell":        true,
-	"appearance.selection.copy_command": true,
-	"appearance.sidebar.editor":         true,
-	"notifications.agent.command":       true,
-	"launcher.gui_command":              true,
-	"agents.askpass":                    true,
-	optionAgentsEnabled:                 true,
-	"daemon.pane_log_dir":               true,
-	"daemon.resume_programs":            true,
-	"screenshot.directory":              true,
-	"recording.directory":               true,
-	"worktree.path":                     true,
-	"files.remote.open_system":          true,
+	"agents.askpass":           true,
+	optionAgentsEnabled:        true,
+	"daemon.resume_agents":     true,
+	"daemon.resume_programs":   true,
+	"files.remote.open_system": true,
+}
+
+// linkMaySetOption is fail closed: a link sets only a bool or a number, or a
+// string the option checks against a closed set, a colour, a theme or a glyph
+// set, and never one in linkRefusedOptions.
+func linkMaySetOption(opt config.Option, path string) bool {
+	if linkRefusedOptions[path] {
+		return false
+	}
+	return opt.Type != "string" || len(opt.Accepted) > 0 || opt.Color || opt.Theme || opt.GlyphSet
 }

@@ -47,10 +47,16 @@ const (
 	// vouch for, and a caller with no nonce stay refused. respond includes
 	// it, so a table written before it existed keeps what it had.
 	LinkAllowTranscripts = "transcripts"
+	// LinkAllowUpdate installs a tuios binary here with install-update: one
+	// already copied into a files_roots folder, checked by sha256 and by its
+	// executable header, never run. The running daemon keeps its version. It
+	// is code execution at the next start of tuios, so it is never on by
+	// default. See docs/D90_THREAT_NOTE.md.
+	LinkAllowUpdate = "update"
 )
 
 // LinkCapabilities is every capability, in the order they are documented.
-var LinkCapabilities = []string{LinkAllowList, LinkAllowMail, LinkAllowOpen, LinkAllowWrite, LinkAllowRespond, LinkAllowFiles, LinkAllowTranscripts}
+var LinkCapabilities = []string{LinkAllowList, LinkAllowMail, LinkAllowOpen, LinkAllowWrite, LinkAllowRespond, LinkAllowFiles, LinkAllowTranscripts, LinkAllowUpdate}
 
 // LinkRelayCapabilities is what a machine needs to relay through this one to
 // its hosts: every capability there was before files. A table written for
@@ -76,6 +82,8 @@ func LinkCapabilityWords(c string) string {
 		return "read and write files"
 	case LinkAllowTranscripts:
 		return "read agent conversations"
+	case LinkAllowUpdate:
+		return "install a tuios update"
 	}
 	return c
 }

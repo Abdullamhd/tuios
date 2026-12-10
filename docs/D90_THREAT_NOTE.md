@@ -17,14 +17,17 @@ Ruling (UI lead, 10 Dec): no `settings` word. `set-option` keeps the upstream
 
 - Read: `get-option` and `list-options` stay under `list`. No change.
 - Write: `set-option` over a link needs `write`, as upstream.
-- Over a link, `set-option` refuses these keys always. Each one
-  runs a program or names a folder that tuios writes to:
+- Over a link, `set-option` is fail closed: it sets only a bool or a number,
+  or a string checked against a closed set, a colour, a theme or a glyph set.
+  Every free-text option (a command, a path, a font file, a setup script) is
+  refused. These closed-set keys are refused too: `agents.askpass`,
+  `agents.enabled`, `daemon.resume_agents`, `daemon.resume_programs`,
+  `files.remote.open_system`. The free-text keys this covers include
   `appearance.link_opener`, `appearance.preferred_shell`,
   `appearance.selection.copy_command`, `appearance.sidebar.editor`,
-  `notifications.agent.command`, `launcher.gui_command`, `agents.askpass`,
-  `agents.enabled`, `daemon.pane_log_dir`, `daemon.resume_programs`,
-  `screenshot.directory`, `recording.directory`, `worktree.path`,
-  `files.remote.open_system`.
+  `notifications.agent.command`, `launcher.gui_command`, `worktree.setup`,
+  `worktree.path`, `daemon.pane_log_dir`, `screenshot.directory`,
+  `screenshot.font_file` and `recording.directory`.
 - No link verb writes `[hosts.*]`, `[tailscale]` or plugin tables. A peer
   cannot raise its own grant.
 - Threat left: a peer with `write` can change how the person's screen
@@ -37,9 +40,10 @@ Ruling (UI lead, 10 Dec): no `settings` word. `set-option` keeps the upstream
   sent first with `tuios cp` (so the copy needs `files` and lands in a
   `files_roots` folder). The verb needs `update`.
 - The daemon checks: sha256 matches, the file is a regular file under a
-  `files_roots` folder, it runs as `FILE --version` in 10 s and prints a tuios
-  version, and it is for this OS and CPU. Then it writes it next to the
-  installed binary and renames it into place (same steps as `hosts sync`).
+  `files_roots` folder, and its executable header (ELF, Mach-O or PE) is for
+  this OS and CPU. It never runs the file. Then it writes it next to the
+  installed binary and renames it into place. A daemon whose binary is not
+  called `tuios` refuses, so a test or a renamed copy is never replaced.
 - It never restarts or upgrades the running daemon. `daemon-upgrade` stays
   refused over a link. The reply says the daemon still runs the old version.
   The person moves it.
@@ -68,7 +72,13 @@ Ruling (UI lead, 10 Dec): no `settings` word. `set-option` keeps the upstream
 - `display-env` and pane captures never read the store. They show a pane's
   env only as the pane prints it.
 
-## Ruling asked
+## Rulings (UI lead, 10 Dec)
+
+1. No `settings` word; `write` as upstream. 2. Yes: install only, never
+restart, never on by default. 3. Yes: key file 0600 apart from the 0600
+store; values never in logs or replies; re-key later.
+
+## Ruling asked (kept for the record)
 
 1. Is `set-option` over a link moving from `write` to `settings` correct
    (stricter than upstream)?

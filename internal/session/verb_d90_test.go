@@ -1,6 +1,9 @@
 package session
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -265,14 +268,81 @@ func TestALinkCannotSetAnOptionThatRunsAProgram(t *testing.T) {
 	desk := d90Link(t, sp, "desk", true)
 	result(t, callP(desk, t, "get-option", map[string]any{"key": "appearance.sidebar.enabled"}))
 	result(t, callP(desk, t, "set-option", map[string]any{"key": "appearance.sidebar.enabled", "value": "false", "no_save": true}))
+	refused := []string{"worktree.setup", "screenshot.font_file", "notifications.agent.command", "appearance.link_opener",
+		"appearance.preferred_shell", "launcher.gui_command", "daemon.pane_log_dir", "worktree.path"}
 	for key := range linkRefusedOptions {
+		refused = append(refused, key)
+	}
+	for _, key := range refused {
+		if _, _, ok := resolveOptionPath(key); !ok {
+			t.Errorf("%s is not an option; the test is out of date", key)
+		}
 		mustRefuse(t, callP(desk, t, "set-option", map[string]any{"key": key, "value": "x", "no_save": true}), ErrVerbForbidden, "set-option "+key+" over a link")
 	}
 	mustRefuse(t, callP(d90Link(t, sp, "viewer", true), t, "set-option", map[string]any{"key": "appearance.sidebar.enabled", "value": "true", "no_save": true}), ErrVerbForbidden, "set-option without write")
 	mustRefuse(t, callP(d90Link(t, sp, "stranger", true), t, "get-option", map[string]any{"key": "appearance.sidebar.enabled"}), ErrVerbForbidden, "get-option from a pinned peer with no table")
-	for key := range linkRefusedOptions {
-		if _, _, ok := resolveOptionPath(key); !ok {
-			t.Errorf("%s is not an option; the refusal list is out of date", key)
+}
+
+// TestInstallUpdateNeedsItsGrantAndChecksTheBinary is D90 ability 6: a link
+// with update installs a checked binary from a files_roots folder; nothing
+// else gets through, and the default grant has no update.
+func TestInstallUpdateNeedsItsGrantAndChecksTheBinary(t *testing.T) {
+	base := t.TempDir()
+	in, other, bin := filepath.Join(base, "in"), filepath.Join(base, "other"), filepath.Join(base, "bin")
+	for _, dir := range []string{in, other, bin} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
 		}
 	}
+	target := filepath.Join(bin, "tuios")
+	if err := os.WriteFile(target, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := installTarget
+	installTarget = target
+	t.Cleanup(func() { installTarget = old })
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	newBin, _ := os.ReadFile(exe)
+	put := func(dir, name string, data []byte) (string, string) {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, data, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(data)
+		return p, hex.EncodeToString(sum[:])
+	}
+	good, goodSum := put(in, "tuios", newBin)
+	outside, outsideSum := put(other, "tuios", newBin)
+	text, textSum := put(in, "notes", []byte("#!/bin/sh\necho hi\n"))
+
+	d, sp := startTestDaemon(t)
+	d.SetLinkPolicies(map[string]config.HostConfig{
+		"desk":  {Allow: []string{"list", "files", "update"}, FilesRoots: []string{in}},
+		"files": {Allow: []string{"list", "files"}, FilesRoots: []string{in}},
+	})
+	call := func(c *verbConn, path, sum string) map[string]any {
+		return callP(c, t, "install-update", map[string]any{"path": path, "sha256": sum})
+	}
+	mustRefuse(t, call(dialLink(t, sp), good, goodSum), ErrVerbForbidden, "install-update with the default grant")
+	mustRefuse(t, call(d90Link(t, sp, "files", true), good, goodSum), ErrVerbForbidden, "install-update without update")
+	mustRefuse(t, call(d90Link(t, sp, "stranger", true), good, goodSum), ErrVerbForbidden, "install-update from a pinned peer with no table")
+	desk := d90Link(t, sp, "desk", true)
+	mustRefuse(t, call(desk, outside, outsideSum), ErrVerbForbidden, "a binary outside files_roots")
+	mustRefuse(t, call(desk, good, textSum), ErrVerbInvalidParams, "a wrong sha256")
+	mustRefuse(t, call(desk, text, textSum), ErrVerbInvalidParams, "a file that is not an executable for here")
+	if got, _ := os.ReadFile(target); string(got) != "old" {
+		t.Fatal("a refused install changed the binary")
+	}
+	res := result(t, call(desk, good, goodSum))
+	if res["installed"] != target || res["restart_needed"] != true {
+		t.Errorf("install-update = %v", res)
+	}
+	if got, _ := os.ReadFile(target); !bytes.Equal(got, newBin) {
+		t.Error("the installed binary is not the one sent")
+	}
+	installTarget = filepath.Join(bin, "other-name")
+	mustRefuse(t, call(desk, good, goodSum), ErrVerbForbidden, "a target not called tuios")
 }

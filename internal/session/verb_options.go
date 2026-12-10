@@ -149,8 +149,8 @@ func (d *Daemon) verbSetOption(cs *connState, params json.RawMessage) (any, *ver
 			Detail:     "call list-options for each path with its type, default and accepted values.",
 		})
 	}
-	if cs != nil && cs.viaLink && linkRefusedOptions[path] {
-		return nil, hintedVerbError(ErrVerbForbidden, path+" cannot be set from another machine: it runs a program, names a folder tuios writes to, or opens what arrives", &VerbHint{
+	if cs != nil && cs.viaLink && !linkMaySetOption(opt, path) {
+		return nil, hintedVerbError(ErrVerbForbidden, path+" cannot be set from another machine: it takes free text, such as a command or a path, or it runs or opens a program", &VerbHint{
 			Param:  "key",
 			Detail: "Nothing was changed. Set it on this machine, on the settings page or in config.toml.",
 		})

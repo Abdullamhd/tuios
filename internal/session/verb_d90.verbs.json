@@ -151,5 +151,39 @@
     "examples": [
       "{\"id\":1,\"verb\":\"restart-agent\",\"params\":{\"session\":\"agents\",\"window\":\"3b6f819f\"}}"
     ]
+  },
+  "install-update": {
+    "description": "Install a tuios binary that is already on this machine over the installed tuios. Over a link it needs the update grant, which is never on by default, and the file must be in a files_roots folder: copy it here with tuios cp first. The daemon checks the sha256 the caller gives and that the file is an executable for this system and CPU, by its header; it never runs the file. It writes the binary next to the installed one and renames it into place. The running daemon keeps its old version: moving it is for the person (tuios daemon upgrade on this machine).",
+    "params": [
+      {
+        "name": "path",
+        "description": "The absolute path of the new binary on this machine."
+      },
+      {
+        "name": "sha256",
+        "description": "The 64 hex digits of the binary's SHA-256."
+      }
+    ],
+    "returns": [
+      {
+        "name": "installed",
+        "description": "The path that now holds the new binary."
+      },
+      {
+        "name": "sha256",
+        "description": "The SHA-256 that was checked."
+      },
+      {
+        "name": "daemon_version",
+        "description": "The version the running daemon still has."
+      },
+      {
+        "name": "restart_needed",
+        "description": "Always true: the daemon runs the old version until the person moves it."
+      }
+    ],
+    "examples": [
+      "{\"id\":1,\"verb\":\"install-update\",\"params\":{\"path\":\"/home/me/Downloads/tuios/tuios\",\"sha256\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\"}}"
+    ]
   }
 }

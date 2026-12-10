@@ -22,6 +22,9 @@ type exampleOutcome struct {
 }
 
 var exampleOutcomes = map[string]exampleOutcome{
+	"install-update#0":       {errCode: ErrVerbForbidden, why: "the fixture's daemon runs from the test binary, which is not called tuios, so nothing is replaced"},
+	"restart-agent#0":        {errCode: ErrVerbSessionNotFound, why: "the fixture has no session agents with a recorded conversation"},
+	"unpair-self#0":          {errCode: ErrVerbForbidden, why: "the fixture's caller is on this machine, not a pinned link"},
 	"swap-window#0":          {errCode: ErrVerbInvalidParams, why: "the fixture's session floats its panes, so there is no layout to swap in"},
 	"rex-close#0":            {errCode: ErrVerbHostUnreachable, why: "no Rex server runs for the fixture"},
 	"rex-pane#0":             {errCode: ErrVerbInvalidParams, why: "the fixture's caller is not in a tuios pane"},
