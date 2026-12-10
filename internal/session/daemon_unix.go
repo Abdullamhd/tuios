@@ -63,3 +63,6 @@ func GetDaemonPID() int {
 
 	return pid
 }
+
+// signalGroup asks a process group to end, for restart-agent.
+func signalGroup(pgid int) error { return syscall.Kill(-pgid, syscall.SIGTERM) }

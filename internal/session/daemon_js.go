@@ -17,3 +17,5 @@ func (d *Daemon) catchSignals() {}
 
 // GetDaemonPID reports no daemon.
 func GetDaemonPID() int { return 0 }
+
+func signalGroup(int) error { return errNoDaemonInBrowser }

@@ -3,6 +3,7 @@
 package session
 
 import (
+	"errors"
 	"log"
 	"os"
 	"os/signal"
@@ -61,3 +62,6 @@ func GetDaemonPID() int {
 
 	return pid
 }
+
+// signalGroup: Windows has no process groups to signal; restart-agent says so.
+func signalGroup(int) error { return errors.New("stopping an agent is not supported on Windows") }

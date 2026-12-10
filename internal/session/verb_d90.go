@@ -37,6 +37,22 @@ func d90Verbs() map[string]verbEntry {
 			},
 			handler: (*Daemon).verbUnpairSelf,
 		},
+		"restart-agent": {
+			scope: scopeDeny,
+			link:  needWrite,
+			params: []verbParam{
+				sessionParam,
+				{Name: "window", Type: "string"},
+			},
+			returns: []verbParam{
+				{Name: "window_id", Type: "string"},
+				{Name: "harness", Type: "string"},
+				{Name: "agent_session_id", Type: "string"},
+				{Name: "command", Type: "string"},
+				{Name: "stopped", Type: "bool"},
+			},
+			handler: (*Daemon).verbRestartAgent,
+		},
 		"computer-load": {
 			scope: scopeOpen,
 			link:  needList,
@@ -161,4 +177,58 @@ func (d *Daemon) verbUnpairSelf(cs *connState, _ json.RawMessage) (any, *verbErr
 	// ponytail: close a moment after the reply is written; a reply hook if this races.
 	time.AfterFunc(500*time.Millisecond, func() { _ = cs.conn.Close() })
 	return map[string]any{"type": "unpaired_self", "peer": peer, "table_removed": removed, "keys_removed": n}, nil
+}
+
+// verbRestartAgent stops the agent that runs in a pane's shell and starts it
+// again on the same conversation: SIGTERM to the foreground process group,
+// then the resume command once the shell has its prompt back. A pane whose
+// own program is the agent has no shell to type into, so it is refused.
+func (d *Daemon) verbRestartAgent(cs *connState, params json.RawMessage) (any, *verbError) {
+	var p struct {
+		Session string `json:"session"`
+		Window  string `json:"window"`
+	}
+	if verr := decodeParams(params, &p); verr != nil {
+		return nil, verr
+	}
+	if p.Window == "" {
+		return nil, invalidParam("window", "window is required: the pane of the agent to restart")
+	}
+	sess, verr := d.resolveVerbSession(cs, p.Session)
+	if verr != nil {
+		return nil, verr
+	}
+	plan, err := d.planResume(sess, p.Window)
+	if err == nil && plan.program != nil {
+		err = errResumeNothing
+	}
+	if err != nil {
+		return nil, d.resumeError(sess, plan, err)
+	}
+	pty, err := d.resolvePTYForTarget(sess, plan.window.ID)
+	if err != nil {
+		return nil, newVerbError(ErrVerbWindowNotFound, err.Error())
+	}
+	stopped := false
+	if !shellHoldsForeground(pty, plan.window) {
+		shell := pty.ShellPID()
+		pgid, ok := freshForegroundPGID(shell)
+		if !ok || pgid <= 0 || pgid == shell {
+			return nil, hintedVerbError(ErrVerbNotResumable, "the agent is the pane's own program, so no shell is left to start it again", &VerbHint{
+				Verb:   "start-agent",
+				Detail: "Nothing was stopped. Close the pane and start the agent again with start-agent, or resume it with resume-agent and conversation.",
+			})
+		}
+		if err := signalGroup(pgid); err != nil {
+			return nil, newVerbError(ErrVerbInternal, "cannot stop the agent: "+err.Error())
+		}
+		stopped = true
+	}
+	if err := d.typeResumeWhenReady(sess, pty, plan.window.ID); err != nil {
+		return nil, d.resumeError(sess, plan, err)
+	}
+	return map[string]any{
+		"type": "agent_restarted", "window_id": plan.window.ID, "harness": plan.harness,
+		"agent_session_id": plan.sessionID, "command": plan.command(), "stopped": stopped,
+	}, nil
 }

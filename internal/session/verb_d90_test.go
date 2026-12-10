@@ -116,3 +116,48 @@ func TestUnpairSelfRemovesOnlyTheCallersOwnAccess(t *testing.T) {
 	mustRefuse(t, callP(d90Link(t, sp, "phone", true), t, "link-whoami", nil), ErrVerbForbidden, "a call from the unpaired device")
 	result(t, callP(d90Link(t, sp, "laptop", true), t, "link-whoami", nil))
 }
+
+// TestRestartAgentStopsTheAgentAndResumesIt: a link with write stops what
+// runs in the pane's shell and types the resume command once the prompt is
+// back. A link without write, and a pinned stranger, are refused.
+func TestRestartAgentStopsTheAgentAndResumesIt(t *testing.T) {
+	echoHarness(t)
+	d, sp := startTestDaemon(t)
+	c := dialVerb(t, sp)
+	d.resumeAgents = resumeModeOff
+	if _, err := d.restoreSession(savedAgentSession("rs")); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	d.SetLinkPolicies(map[string]config.HostConfig{"phone": {Allow: []string{"list", "write"}}, "viewer": {Allow: []string{"list"}}})
+	params := map[string]any{"session": "rs", "window": "win-agent"}
+	mustRefuse(t, callP(d90Link(t, sp, "viewer", true), t, "restart-agent", params), ErrVerbForbidden, "restart-agent without write")
+	mustRefuse(t, callP(d90Link(t, sp, "stranger", true), t, "restart-agent", params), ErrVerbForbidden, "restart-agent from a pinned peer with no table")
+
+	pty, err := d.resolvePTYForTarget(d.manager.GetSession("rs"), "win-agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !waitShellPrompt(t.Context(), pty, time.Now().Add(5*time.Second), 200*time.Millisecond) {
+		t.Fatal("the restored shell never drew its prompt")
+	}
+	if _, err := pty.Write([]byte("sleep 30\r")); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if pgid, ok := readForegroundPGID(pty.ShellPID()); !ok {
+			t.Skip("this platform does not say which process group holds a terminal")
+		} else if pgid != pty.ShellPID() {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("sleep never took the foreground")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	got := result(t, callP(d90Link(t, sp, "phone", true), t, "restart-agent", params))
+	if got["stopped"] != true || got["agent_session_id"] != "5f1c-9a3d" {
+		t.Fatalf("restart-agent = %v", got)
+	}
+	waitPaneHolds(t, c, "rs", "win-agent", "resumed-5f1c-9a3d")
+}

@@ -175,6 +175,7 @@ It also has more about the verbs that need it.
 - [`resize-window`](#resize-window)
 - [`resolve-pane`](#resolve-pane)
 - [`respond`](#respond)
+- [`restart-agent`](#restart-agent)
 - [`restore-checkpoint`](#restore-checkpoint)
 - [`restrict-connection`](#restrict-connection)
 - [`restrict-to-grants`](#restrict-to-grants)
@@ -4481,6 +4482,27 @@ Answer the prompt an agent is blocked on, with the keys its harness's manifest d
 
 ```json
 {"id":1,"verb":"respond","params":{"session":"work","window":"a1b2c3d4","action":"approve","prompt_id":"<from peek-prompt>","human_nonce":"<from the attach reply>"}}
+```
+
+### `restart-agent`
+
+Stop the agent that runs in a pane's shell and start it again on the same conversation: SIGTERM to the pane's foreground process group, then the harness's resume command (as resume-agent types it) once the shell has its prompt back. The pane needs a recorded conversation (agent_session_id). A pane whose own program is the agent has no shell left and is refused, with nothing stopped. Over a link it needs write; from a pane, the admin grant.
+
+| Param | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `session` | string |  |  | The session of the pane. Omit it for the caller's session. |
+| `window` | string |  |  | The window id of the agent's pane. |
+
+| Result field | Type | Description |
+|---|---|---|
+| `window_id` | string | The pane's window id. |
+| `harness` | string | The harness that was resumed. |
+| `agent_session_id` | string | The conversation it resumed. |
+| `command` | string | The resume command that was typed. |
+| `stopped` | bool | True when a running agent was stopped first; false when the shell was already at its prompt. |
+
+```json
+{"id":1,"verb":"restart-agent","params":{"session":"agents","window":"3b6f819f"}}
 ```
 
 ### `restore-checkpoint`
