@@ -41,6 +41,7 @@ It also has more about the verbs that need it.
 - [`close-workspace`](#close-workspace)
 - [`command-history`](#command-history)
 - [`compare-fan`](#compare-fan)
+- [`computer-load`](#computer-load)
 - [`daemon-upgrade`](#daemon-upgrade)
 - [`delegate`](#delegate)
 - [`delete-buffer`](#delete-buffer)
@@ -1147,6 +1148,30 @@ Compare the attempts of a fan: one row per sibling session with its branch, agen
 
 ```json
 {"id":1,"verb":"compare-fan","params":{"session":"api-fan-retry-1"}}
+```
+
+### `computer-load`
+
+Say how busy this computer is and whether it has room for one more agent, by the same gates place-agent uses: memory at 95% or more, the agent cap, and a load average at or above the core count. Over a link it needs list.
+
+No params.
+
+| Result field | Type | Description |
+|---|---|---|
+| `cores` | int | How many CPUs the computer has. |
+| `load1` | float | The one-minute load average. |
+| `load_ok` | bool | False when the computer reads no load average; load1 and cpu_pct then mean nothing. |
+| `cpu_pct` | float | load1 over cores, as a percentage capped at 100. |
+| `mem_pct` | float | How much memory is in use, 0 to 100; 0 when unknown. |
+| `agents` | int | How many panes run an agent, in every session. |
+| `agents_working` | int | How many agents are working. |
+| `agents_starting` | int | How many agents started in the last 90 seconds and are not working yet. |
+| `cap` | int | The most agents tuios starts here at once; 0 is no cap. |
+| `room` | bool | True when one more agent fits. |
+| `why` | string | Why there is no room. Empty when there is. |
+
+```json
+{"id":1,"verb":"computer-load"}
 ```
 
 ### `daemon-upgrade`

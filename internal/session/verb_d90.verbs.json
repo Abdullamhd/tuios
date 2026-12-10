@@ -39,5 +39,58 @@
     "examples": [
       "{\"id\":1,\"verb\":\"link-whoami\"}"
     ]
+  },
+  "computer-load": {
+    "description": "Say how busy this computer is and whether it has room for one more agent, by the same gates place-agent uses: memory at 95% or more, the agent cap, and a load average at or above the core count. Over a link it needs list.",
+    "params": [],
+    "returns": [
+      {
+        "name": "cores",
+        "description": "How many CPUs the computer has."
+      },
+      {
+        "name": "load1",
+        "description": "The one-minute load average."
+      },
+      {
+        "name": "load_ok",
+        "description": "False when the computer reads no load average; load1 and cpu_pct then mean nothing."
+      },
+      {
+        "name": "cpu_pct",
+        "description": "load1 over cores, as a percentage capped at 100."
+      },
+      {
+        "name": "mem_pct",
+        "description": "How much memory is in use, 0 to 100; 0 when unknown."
+      },
+      {
+        "name": "agents",
+        "description": "How many panes run an agent, in every session."
+      },
+      {
+        "name": "agents_working",
+        "description": "How many agents are working."
+      },
+      {
+        "name": "agents_starting",
+        "description": "How many agents started in the last 90 seconds and are not working yet."
+      },
+      {
+        "name": "cap",
+        "description": "The most agents tuios starts here at once; 0 is no cap."
+      },
+      {
+        "name": "room",
+        "description": "True when one more agent fits."
+      },
+      {
+        "name": "why",
+        "description": "Why there is no room. Empty when there is."
+      }
+    ],
+    "examples": [
+      "{\"id\":1,\"verb\":\"computer-load\"}"
+    ]
   }
 }

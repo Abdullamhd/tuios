@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Gaurav-Gosain/tuios/internal/config"
 )
@@ -48,4 +49,29 @@ func TestLinkWhoamiTellsTheDeviceItsGrant(t *testing.T) {
 	if local := result(t, callP(dialVerb(t, sp), t, "link-whoami", nil)); local["via_link"] != false || local["peer"] != nil {
 		t.Errorf("a local whoami = %v, want via_link false and no peer", local)
 	}
+}
+
+func TestComputerLoadSaysIfThereIsRoom(t *testing.T) {
+	t.Setenv("TUIOS_LOAD1", "0")
+	machineLoadCache.Lock()
+	machineLoadCache.at = time.Time{}
+	machineLoadCache.Unlock()
+	d, sp := startTestDaemon(t)
+	d.SetLinkPolicies(map[string]config.HostConfig{"phone": {Allow: []string{"list"}}, "mute": {Allow: []string{"mail"}}})
+	got := result(t, callP(d90Link(t, sp, "phone", true), t, "computer-load", nil))
+	if got["cores"].(float64) < 1 || got["agents"] != float64(0) {
+		t.Fatalf("computer-load = %v", got)
+	}
+	if got["mem_pct"].(float64) < poolMemFull && (got["room"] != true || got["why"] != "") {
+		t.Errorf("an idle computer has no room: %v", got)
+	}
+	_, a, _ := twoWindowSession(t, d, "work")
+	local := dialVerb(t, sp)
+	setAgentState(t, local, "work", a, string(AgentStateWorking), "", "")
+	d.machineCap.Store(1)
+	if got := result(t, callP(local, t, "computer-load", nil)); got["room"] != false || got["cap"] != float64(1) || got["agents"] != float64(1) {
+		t.Errorf("at the cap of 1 with 1 starting, computer-load = %v", got)
+	}
+	mustRefuse(t, callP(d90Link(t, sp, "mute", false), t, "computer-load", nil), ErrVerbForbidden, "computer-load without list")
+	mustRefuse(t, callP(d90Link(t, sp, "stranger", true), t, "computer-load", nil), ErrVerbForbidden, "computer-load from a pinned peer with no table")
 }
