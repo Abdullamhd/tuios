@@ -4042,6 +4042,8 @@ add_dir_flag      = "--add-dir"            # one per directory of a preset's add
 default_permission = ""                    # a mode that needs no flag, if any
 signed_in_args    = ["auth", "status", "--json"]
 signed_in_match   = '"loggedIn":\s*true'
+version_args      = ["--version"]           # the first version number on the first line is kept
+key_env           = ["MYAGENT_API_KEY"]     # env names it reads an API key from, names only
 source            = "myagent --help"
 ```
 
@@ -4049,7 +4051,8 @@ A harness with no flag for a choice refuses it by name: tuios never guesses a
 flag. `signed_in_args` run on the harness's own program, never on a program
 the manifest names, for at most 2 seconds, and the answer is kept a minute.
 The output is matched and dropped. The `agent-readiness` verb answers with
-it, per machine: installed, and signed in yes, no or unknown.
+it, per machine: installed, and signed in yes, no or unknown, with the
+version (asked for at most 5 seconds, kept 10 minutes) and the `key_env` names.
 
 ## Passphrases and passwords
 

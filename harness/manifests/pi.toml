@@ -78,6 +78,9 @@ glob   = "*/*.jsonl"
 # permission flag tuios knows; its --thinking names a thinking level, not an
 # effort.
 [launch]
+version_args = ["--version"]
+# key_env from the harnesses study (tuios-desktop docs/research/connect/harnesses.md, section 4).
+key_env = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "AZURE_OPENAI_API_KEY", "DEEPSEEK_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY"]
 model_flag = "--model"
 source      = "pi --help, pi 1.6.0"
 

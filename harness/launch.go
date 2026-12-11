@@ -47,6 +47,12 @@ type Launch struct {
 	// is. Both or neither.
 	SignedInArgs  []string `toml:"signed_in_args"`
 	SignedInMatch string   `toml:"signed_in_match"`
+	// VersionArgs make the harness print its version; the first version
+	// number on its first line is kept.
+	VersionArgs []string `toml:"version_args"`
+	// KeyEnv are the env names the harness reads an API key from, so a
+	// person can see which of them the secret store holds. Names only.
+	KeyEnv []string `toml:"key_env"`
 	// AddDirFlag gives the harness one more directory it may work in, once
 	// per directory (Claude Code's --add-dir). A start-agent preset's
 	// add_dirs go through it; a harness without one refuses them.
@@ -121,6 +127,19 @@ func (l *Launch) normalize() error {
 			return errorf("signed_in_args %q: letters, digits and _ . / : = + - only", a)
 		}
 	}
+	if len(l.VersionArgs) > 8 {
+		return errorf("version_args has %d arguments, limit 8", len(l.VersionArgs))
+	}
+	for _, a := range l.VersionArgs {
+		if !safeResumeToken(a) {
+			return errorf("version_args %q: letters, digits and _ . / : = + - only", a)
+		}
+	}
+	for _, k := range l.KeyEnv {
+		if !keyEnvName.MatchString(k) {
+			return errorf("key_env %q: an env name in capitals, digits and _", k)
+		}
+	}
 	if l.SignedInMatch != "" {
 		re, err := regexp.Compile(l.SignedInMatch)
 		if err != nil {
@@ -142,3 +161,18 @@ func (l *Launch) SignedIn(output []byte) (signedIn, ok bool) {
 
 // RiskyPermission reports whether mode turns approvals off.
 func (l Launch) RiskyPermission(mode string) bool { return slices.Contains(l.RiskyPermissions, mode) }
+
+var keyEnvName = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
+
+var versionWord = regexp.MustCompile(`v?[0-9]+\.[0-9]+(\.[0-9]+)?[0-9A-Za-z.+-]*`)
+
+// Version picks the version number from what VersionArgs printed: the first
+// one on its first line, at most 64 bytes, or "".
+func (l *Launch) Version(output []byte) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(string(output)), "\n")
+	v := versionWord.FindString(line)
+	if len(v) > 64 {
+		return ""
+	}
+	return v
+}

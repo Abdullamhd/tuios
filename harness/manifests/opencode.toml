@@ -89,3 +89,14 @@ source = "opencode --help: -s, --session continues a session by id; herdr src/ag
 # -s/--session are left behind.
 keep_flags  = ["--auto"]
 keep_source = "opencode --help, opencode 2.2.0"
+
+[launch]
+version_args = ["--version"]
+# key_env from the harnesses study (tuios-desktop docs/research/connect/harnesses.md, section 4).
+key_env = ["DEEPSEEK_API_KEY", "AZURE_API_KEY", "AZURE_COGNITIVE_SERVICES_API_KEY", "GEMINI_API_KEY"]
+model_flag      = "--model"
+# opencode auth list ends with "N credentials" and exits 0 either way, so the
+# count line is judged, not the exit.
+signed_in_args  = ["auth", "list"]
+signed_in_match = '(?m)\b[1-9][0-9]* credentials'
+source          = "opencode --help and opencode auth list, opencode 1.18.35"

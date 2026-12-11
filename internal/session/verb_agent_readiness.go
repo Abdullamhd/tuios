@@ -36,6 +36,10 @@ type AgentReadiness struct {
 	// SignedIn is yes, no or unknown (the check failed or timed out), and
 	// empty for a harness with no check.
 	SignedIn string `json:"signed_in,omitempty"`
+	// Version is the harness's own version number, when its manifest says
+	// how to ask; KeyEnv the env names it reads an API key from.
+	Version string   `json:"version,omitempty"`
+	KeyEnv  []string `json:"key_env,omitempty"`
 	// UsageLimit says a pane of this harness here is errored with a usage
 	// limit, so a new agent of it would stop the same way.
 	UsageLimit bool `json:"usage_limit,omitempty"`
@@ -113,7 +117,7 @@ func (d *Daemon) readiness(cs *connState, p readinessParams) (readinessAnswer, *
 		if !ok || m == nil {
 			continue
 		}
-		r := AgentReadiness{Harness: m.ID, Name: m.DisplayName, Command: cmd, UsageLimit: limited[m.ID]}
+		r := AgentReadiness{Harness: m.ID, Name: m.DisplayName, Command: cmd, UsageLimit: limited[m.ID], KeyEnv: m.Launch.KeyEnv}
 		var path string
 		var err error
 		if pathList != "" {
@@ -124,11 +128,20 @@ func (d *Daemon) readiness(cs *connState, p readinessParams) (readinessAnswer, *
 		}
 		r.Installed = err == nil
 		out = append(out, r)
-		if !r.Installed || len(m.Launch.SignedInArgs) == 0 {
+		if !r.Installed {
 			continue
 		}
 		row, launch := &out[len(out)-1], &m.Launch
-		wg.Go(func() { row.SignedIn = signedIn(d.ctx, m.ID, path, launch) })
+		if len(launch.SignedInArgs) > 0 {
+			wg.Go(func() {
+				row.SignedIn = cachedCheck(d.ctx, "in\x00"+m.ID+"\x00"+path, readinessTTL, func(ctx context.Context) string { return runSignedInCheck(ctx, path, launch) })
+			})
+		}
+		if len(launch.VersionArgs) > 0 {
+			wg.Go(func() {
+				row.Version = cachedCheck(d.ctx, "v\x00"+m.ID+"\x00"+path, versionTTL, func(ctx context.Context) string { return runVersionCheck(ctx, path, launch) })
+			})
+		}
 	}
 	wg.Wait()
 	sort.Slice(out, func(a, b int) bool { return out[a].Harness < out[b].Harness })
@@ -136,14 +149,13 @@ func (d *Daemon) readiness(cs *connState, p readinessParams) (readinessAnswer, *
 	return ans, nil
 }
 
-func signedIn(ctx context.Context, id, path string, l *harness.Launch) string {
-	key := id + "\x00" + path
+func cachedCheck(ctx context.Context, key string, ttl time.Duration, run func(context.Context) string) string {
 	readinessCache.Lock()
 	if readinessCache.m == nil {
 		readinessCache.m = map[string]*readinessEntry{}
 	}
 	e := readinessCache.m[key]
-	if e != nil && (e.answer == "" || time.Since(e.at) < readinessTTL) {
+	if e != nil && (e.answer == "" || time.Since(e.at) < ttl) {
 		readinessCache.Unlock()
 		<-e.done
 		return e.answer
@@ -152,7 +164,7 @@ func signedIn(ctx context.Context, id, path string, l *harness.Launch) string {
 	readinessCache.m[key] = e
 	readinessCache.Unlock()
 
-	answer := runSignedInCheck(ctx, path, l)
+	answer := run(ctx)
 	readinessCache.Lock()
 	e.answer, e.at = answer, time.Now()
 	if ctx.Err() != nil {
@@ -191,4 +203,22 @@ func (c *capBuffer) Write(p []byte) (int, error) {
 		c.b = append(c.b, p[:min(len(p), room)]...)
 	}
 	return len(p), nil
+}
+
+const versionCheckTimeout = 5 * time.Second
+
+const versionTTL = 10 * time.Minute
+
+func runVersionCheck(parent context.Context, path string, l *harness.Launch) string {
+	ctx, cancel := context.WithTimeout(parent, versionCheckTimeout)
+	defer cancel()
+	cmd := childproc.CommandContext(ctx, path, l.VersionArgs...)
+	childproc.OwnGroup(cmd)
+	cmd.WaitDelay = 500 * time.Millisecond
+	var buf capBuffer
+	cmd.Stdout = &buf
+	if cmd.Run() != nil {
+		return ""
+	}
+	return l.Version(buf.b)
 }

@@ -279,3 +279,19 @@ keep_source  = "openai/codex at b5c5d46: shared_options.rs, tui/src/cli.rs, cli/
 # its alias, and the values SandboxModeCliArg::DangerFullAccess and
 # ApprovalModeCliArg::Never (codex-rs/utils/cli/src, kebab-case).
 keep_risky   = ["--dangerously-bypass-approvals-and-sandbox", "--yolo", "--sandbox=danger-full-access", "-s=danger-full-access", "--ask-for-approval=never", "-a=never"]
+
+[launch]
+version_args = ["--version"]
+# key_env from the harnesses study (tuios-desktop docs/research/connect/harnesses.md, section 4).
+key_env = ["OPENAI_API_KEY", "AZURE_OPENAI_API_KEY"]
+model_flag        = "--model"
+permission_flag   = "--sandbox"
+permissions       = ["read-only", "workspace-write", "danger-full-access"]
+risky_permissions = ["danger-full-access"]
+add_dir_flag      = "--add-dir"
+# codex login status prints "Logged in using ChatGPT" or "Logged in using an
+# API key - <redacted>" when signed in, and "Not logged in" (exit 1) when not.
+# Only the mode is matched; auth.json is never read.
+signed_in_args    = ["login", "status"]
+signed_in_match   = '(?m)^Logged in using'
+source            = "codex --help and codex login status, codex-cli 0.177.0 (signed-out case measured; the 'Logged in using ...' words read from the codex 0.177.0 binary)"

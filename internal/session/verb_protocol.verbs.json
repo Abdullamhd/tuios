@@ -114,7 +114,7 @@
     "returns": [
       {
         "name": "agents",
-        "description": "One per harness, by id: harness, name, command, installed, signed_in (yes, no or unknown; absent for a harness with no check), usage_limit."
+        "description": "One per harness, by id: harness, name, command, installed, signed_in (yes, no or unknown; absent for a harness with no check), usage_limit; version, the harness's own version number, when its manifest has version_args; key_env, the env names it reads an API key from (names only: compare them with secret-list)."
       },
       {
         "name": "repo",

@@ -40,3 +40,33 @@ func TestReadinessSignInChecksDoNotRaceTheList(t *testing.T) {
 		t.Errorf("codex is not listed as installed: %+v", ans.Agents)
 	}
 }
+
+// TestReadinessGivesVersionAndKeyNames: a row carries the harness's version
+// from version_args and the key_env names, and codex's sign-in check reads
+// its login status words.
+func TestReadinessGivesVersionAndKeyNames(t *testing.T) {
+	bin := t.TempDir()
+	for name, script := range map[string]string{
+		"claude": "#!/bin/sh\ncase \"$1\" in --version) echo '2.1.345 (Claude Code)';; *) echo '{\"loggedIn\": false}';; esac\n",
+		"codex":  "#!/bin/sh\ncase \"$1\" in --version) echo 'codex-cli 0.177.0';; *) echo 'Logged in using ChatGPT';; esac\n",
+	} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := &Daemon{ctx: t.Context(), manager: NewManager(), agentMatcher: newAgentMatcher(nil)}
+	ans, verr := d.readiness(nil, readinessParams{Harnesses: []string{"claude-code", "codex"}, Env: map[string]string{"PATH": bin}})
+	if verr != nil {
+		t.Fatalf("agent-readiness: %v", verr)
+	}
+	got := map[string]AgentReadiness{}
+	for _, a := range ans.Agents {
+		got[a.Harness] = a
+	}
+	if a := got["claude-code"]; a.Version != "2.1.345" || a.SignedIn != SignedInNo || len(a.KeyEnv) != 2 || a.KeyEnv[0] != "ANTHROPIC_API_KEY" {
+		t.Errorf("claude-code = %+v", a)
+	}
+	if a := got["codex"]; a.Version != "0.177.0" || a.SignedIn != SignedInYes || len(a.KeyEnv) != 2 {
+		t.Errorf("codex = %+v", a)
+	}
+}

@@ -445,6 +445,9 @@ keep_risky   = ["--dangerously-skip-permissions", "--allow-dangerously-skip-perm
 # --permission-mode pass them. A model outside the list is passed too, as
 # one word. No permission flag is the person's own settings.
 [launch]
+version_args = ["--version"]
+# key_env from the harnesses study (tuios-desktop docs/research/connect/harnesses.md, section 4).
+key_env = ["ANTHROPIC_API_KEY", "ANTHROPIC_FOUNDRY_API_KEY"]
 model_flag        = "--model"
 models            = ["fable", "opus", "sonnet"]
 effort_flag       = "--effort"

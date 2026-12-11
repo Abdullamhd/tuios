@@ -303,6 +303,7 @@ Add a task card to a session: one unit of work, with a title, the prompt for the
 | `stage` | string |  | `todo` | The stage it starts in. One of `todo`, `plan`, `doing`, `verify`, `review`, `shipped` or `done`. |
 | `project` | string |  |  | The repository the card is for, by its origin URL. It then shows on that repository's board in every session and on linked machines, and a pane on another machine can claim it with host. Omit for a card of the session only. |
 | `harness` | string |  |  | The agent the card is for, such as claude-code. Pull dispatch gives it only to that agent. Omit for any agent. |
+| `preset` | string |  |  | An [agents.presets] entry that dispatch starts for the card, with its account and secrets. On this machine it must exist; one that hands out an account or secrets needs what start-agent with secrets needs. |
 | `ask_first` | bool |  | `false` | The card waits for a person to start it: dispatch never gives it to an agent. |
 | `machine` | string |  |  | Where the card's agent starts: any for the machine place-agent picks, or a linked machine's name. Omit for this machine. |
 | `human_nonce` | string |  |  | The attached client's nonce, to act as the person (by human). One that does not verify is refused with not_human. |
@@ -452,7 +453,7 @@ Say for each harness whether it can start an agent on this machine: its program 
 
 | Result field | Type | Description |
 |---|---|---|
-| `agents` | []object | One per harness, by id: harness, name, command, installed, signed_in (yes, no or unknown; absent for a harness with no check), usage_limit. |
+| `agents` | []object | One per harness, by id: harness, name, command, installed, signed_in (yes, no or unknown; absent for a harness with no check), usage_limit; version, the harness's own version number, when its manifest has version_args; key_env, the env names it reads an API key from (names only: compare them with secret-list). |
 | `repo` | string | found, none or many. |
 | `load` | object | cores, load1, load_ok, mem_pct, working, starting, started, instance. |
 | `cap` | int | [tasks] machine_cap, 0 for none. |
@@ -5668,6 +5669,7 @@ Change task dispatch. mode sets a board to manual, pull or auto: in pull, an age
 | `mode` | string |  |  | With mode: the board's new mode. One of `manual`, `pull` or `auto`. |
 | `quiet` | string |  |  | With quiet: a span of local time such as 22:00-07:00, or off. |
 | `agent` | string |  |  | With preset or mode auto: the agent auto starts. A card's own agent comes first. |
+| `preset` | string |  |  | An [agents.presets] entry of this machine that auto starts for cards that name no preset, with its account and secrets. Then agent may be left out. |
 | `model` | string |  |  | With preset: as start-agent takes it. |
 | `effort` | string |  |  | With preset: as start-agent takes it. |
 | `permission_mode` | string |  |  | With preset: as start-agent takes it. Omit for the agent's own default. |

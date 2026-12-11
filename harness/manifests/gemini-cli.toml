@@ -121,3 +121,9 @@ verify  = ["cwd"]
 submit          = "cr"
 bracketed_paste = true
 source          = "Ink parse-keypress reads CR as return, LF as another key; not measured"
+
+[launch]
+version_args = ["--version"]
+# key_env from the harnesses study (tuios-desktop docs/research/connect/harnesses.md, section 4).
+key_env = ["GEMINI_API_KEY"]
+source = "gemini-cli --version, measured 11 Dec 2026"
