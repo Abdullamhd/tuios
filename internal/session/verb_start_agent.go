@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Gaurav-Gosain/tuios/internal/harness"
 	"github.com/Gaurav-Gosain/tuios/internal/pathroot"
 )
 
@@ -140,6 +141,13 @@ func (d *Daemon) verbStartAgent(cs *connState, params json.RawMessage) (any, *ve
 		}
 	}
 	env = launch.withPath(env)
+	if p.PermissionMode == harness.AskPermission {
+		if reg := d.agentMatcher.registry; reg != nil && launch.harness != "" {
+			if m := reg.Lookup(launch.harness); m != nil {
+				env = append(env, m.Launch.AskEnv...)
+			}
+		}
+	}
 	extra, verr := d.addDirArgs(launch, p.AddDirs)
 	if verr != nil {
 		return nil, verr

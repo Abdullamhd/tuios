@@ -8,8 +8,9 @@ import (
 )
 
 // TestAskMapsToEachHarnessOwnWay: permission mode ask gives each harness its
-// own way to ask before acting, nothing for one that asks by default, and a
-// refusal for one tuios knows no way for.
+// own way to ask before every command and edit, and refuses one tuios knows
+// no such way for: codex 0.177 offers only on-request (the model decides)
+// and never, and hermes asks only for commands it thinks dangerous.
 func TestAskMapsToEachHarnessOwnWay(t *testing.T) {
 	r, errs := harness.Load()
 	if len(errs) > 0 {
@@ -17,16 +18,17 @@ func TestAskMapsToEachHarnessOwnWay(t *testing.T) {
 	}
 	for id, want := range map[string][]string{
 		"claude-code": {"--permission-mode", "manual"},
-		"codex":       {"--ask-for-approval", "on-request"},
 		"gemini-cli":  {"--approval-mode", "default"},
-		"hermes":      nil,
+		"opencode":    nil,
 	} {
 		got, err := LaunchArgs(r.Lookup(id), LaunchChoice{Permission: harness.AskPermission})
 		if err != nil || !slices.Equal(got, want) {
 			t.Errorf("%s ask = %v, %v; want %v", id, got, err, want)
 		}
 	}
-	if _, err := LaunchArgs(r.Lookup("pi"), LaunchChoice{Permission: harness.AskPermission}); err == nil {
-		t.Error("pi, which never asks, took ask")
+	for _, id := range []string{"pi", "codex", "hermes"} {
+		if _, err := LaunchArgs(r.Lookup(id), LaunchChoice{Permission: harness.AskPermission}); err == nil {
+			t.Errorf("%s took ask, though tuios knows no way to make it ask before every command and edit", id)
+		}
 	}
 }

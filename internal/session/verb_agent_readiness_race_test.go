@@ -55,7 +55,7 @@ func TestReadinessGivesVersionAndKeyNames(t *testing.T) {
 		}
 	}
 	d := &Daemon{ctx: t.Context(), manager: NewManager(), agentMatcher: newAgentMatcher(nil)}
-	ans, verr := d.readiness(nil, readinessParams{Harnesses: []string{"claude-code", "codex"}, Env: map[string]string{"PATH": bin}})
+	ans, verr := d.readiness(nil, readinessParams{Harnesses: []string{"claude-code", "codex", "opencode", "pi"}, Env: map[string]string{"PATH": bin}})
 	if verr != nil {
 		t.Fatalf("agent-readiness: %v", verr)
 	}
@@ -68,6 +68,12 @@ func TestReadinessGivesVersionAndKeyNames(t *testing.T) {
 	}
 	if a := got["claude-code"]; a.Ask != "flag" || len(a.AskArgs) != 2 {
 		t.Errorf("claude-code ask = %q %v, want flag with its args", a.Ask, a.AskArgs)
+	}
+	if a := got["opencode"]; a.Ask != "env" {
+		t.Errorf("opencode ask = %q, want env", a.Ask)
+	}
+	if a := got["pi"]; a.Ask != "" {
+		t.Errorf("pi ask = %q, want none", a.Ask)
 	}
 	if a := got["codex"]; a.Version != "0.177.0" || a.SignedIn != SignedInYes || len(a.KeyEnv) != 2 {
 		t.Errorf("codex = %+v", a)

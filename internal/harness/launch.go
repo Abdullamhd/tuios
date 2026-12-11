@@ -55,7 +55,7 @@ func LaunchArgs(m *harness.Manifest, c LaunchChoice) ([]string, error) {
 		switch {
 		case len(l.AskArgs) > 0:
 			return append(out, l.AskArgs...), nil
-		case l.AsksByDefault:
+		case len(l.AskEnv) > 0, l.AsksByDefault:
 			return out, nil
 		}
 		return nil, errfmt.Errorf("%s has no way that tuios knows to make it ask before it runs a command or edits a file", name)

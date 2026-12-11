@@ -92,6 +92,9 @@ keep_source = "opencode --help, opencode 2.2.0"
 
 [launch]
 version_args = ["--version"]
+# Asks before acting: opencode 1.18.35 reads OPENCODE_PERMISSION (measured
+# with opencode debug config in a stub HOME, 11 Dec 2026): edit and bash ask.
+ask_env = ['OPENCODE_PERMISSION={"edit":"ask","bash":"ask"}']
 # key_env from the harnesses study (tuios-desktop docs/research/connect/harnesses.md, section 4).
 key_env = ["DEEPSEEK_API_KEY", "AZURE_API_KEY", "AZURE_COGNITIVE_SERVICES_API_KEY", "GEMINI_API_KEY"]
 model_flag      = "--model"

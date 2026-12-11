@@ -58,6 +58,9 @@ type Launch struct {
 	// permission mode "ask" uses them, and refuses a harness with neither.
 	AskArgs       []string `toml:"ask_args"`
 	AsksByDefault bool     `toml:"asks_by_default"`
+	// AskEnv are NAME=VALUE pairs set on the agent's process to make it ask,
+	// for a harness that takes its permissions from env (opencode).
+	AskEnv []string `toml:"ask_env"`
 	// AddDirFlag gives the harness one more directory it may work in, once
 	// per directory (Claude Code's --add-dir). A start-agent preset's
 	// add_dirs go through it; a harness without one refuses them.
@@ -148,6 +151,11 @@ func (l *Launch) normalize() error {
 			return errorf("ask_args %q: letters, digits and _ . / : = + - only", a)
 		}
 	}
+	for _, kv := range l.AskEnv {
+		if k, _, ok := strings.Cut(kv, "="); !ok || !keyEnvName.MatchString(k) {
+			return errorf("ask_env %q: NAME=VALUE with an env name in capitals", kv)
+		}
+	}
 	for _, k := range l.KeyEnv {
 		if !keyEnvName.MatchString(k) {
 			return errorf("key_env %q: an env name in capitals, digits and _", k)
@@ -201,6 +209,8 @@ func (l Launch) Ask() string {
 	switch {
 	case len(l.AskArgs) > 0:
 		return "flag"
+	case len(l.AskEnv) > 0:
+		return "env"
 	case l.AsksByDefault:
 		return "default"
 	}

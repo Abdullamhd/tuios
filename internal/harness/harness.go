@@ -81,6 +81,7 @@ type (
 
 // The library constants tuios names.
 const (
+	AskPermission       = harness.AskPermission
 	PromptKindApproval  = harness.PromptKindApproval
 	PromptKindQuestion  = harness.PromptKindQuestion
 	PromptKindAuth      = harness.PromptKindAuth

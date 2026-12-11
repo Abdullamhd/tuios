@@ -41,7 +41,7 @@ type AgentReadiness struct {
 	Version string   `json:"version,omitempty"`
 	KeyEnv  []string `json:"key_env,omitempty"`
 	// Ask is how the harness asks before acting: flag (with AskArgs),
-	// default, or empty when tuios knows no way.
+	// env, default, or empty when tuios knows no way.
 	Ask     string   `json:"ask,omitempty"`
 	AskArgs []string `json:"ask_args,omitempty"`
 	// UsageLimit says a pane of this harness here is errored with a usage
