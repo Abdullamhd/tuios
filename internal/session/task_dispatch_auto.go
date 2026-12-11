@@ -44,6 +44,7 @@ func (a *autoState) noteRun(key string, run autoRun) {
 type autoCard struct {
 	sess                                  *Session
 	board, id, title, project, harness, m string
+	preset                                string
 	at                                    int64
 }
 
@@ -108,7 +109,7 @@ func (d *Daemon) autoPass() {
 			if tk.Holder != "" && tk.Dispatched && tk.Stage != TaskStageDone {
 				held[autoKey(sess.Name(), tk.ID)] = true
 			} else if tk.Holder == "" && tk.Blocked == nil && !tk.AskFirst && (tk.Stage == TaskStageTodo || tk.Stage == TaskStagePlan) {
-				cards := append(open[board], autoCard{sess, board, tk.ID, tk.Title, tk.Project, tk.Harness, tk.Machine, tk.At})
+				cards := append(open[board], autoCard{sess, board, tk.ID, tk.Title, tk.Project, tk.Harness, tk.Machine, tk.Preset, tk.At})
 				for i := len(cards) - 1; i > 0 && cards[i-1].at > cards[i].at; i-- {
 					cards[i-1], cards[i] = cards[i], cards[i-1]
 				}
@@ -153,7 +154,7 @@ func (d *Daemon) autoPass() {
 				waiting[board], note[board] = len(cards)-i, "each machine it may use is full"
 				break
 			}
-			agent := cmp.Or(c.harness, preset.Agent)
+			agent := cmp.Or(c.harness, d.localPresetAgent(c.preset), preset.Agent)
 			p := placeParams{Agent: agent, Task: c.id, TaskSession: c.sess.Name(), Exclude: exclude}
 			if c.project != "" {
 				p.LocalOrigin = d.autoOrigin(c.sess)
@@ -375,10 +376,8 @@ func (d *Daemon) autoStart(c autoCard, agent string, preset DispatchPreset, plac
 			LogBasic("Task dispatch kept the worktree session %v of task %s: %s", wt["session"], c.id, verr.Message)
 		}
 	}()
-	params = map[string]any{"session": wt["session"], "agent": agent, "task": c.id, "task_session": c.sess.Name(), "task_mail": true}
-	if c.harness == "" {
-		params["model"], params["effort"], params["permission_mode"] = preset.Model, preset.Effort, preset.PermissionMode
-	}
+	params = autoStartParams(c, agent, preset)
+	params["session"] = wt["session"]
 	if place.Host != "" {
 		params["task_host"] = place.TaskHost
 	}
@@ -424,4 +423,33 @@ func (d *Daemon) autoStatus(st *DispatchStatus) {
 	if st.Board != nil {
 		fill(st.Board)
 	}
+}
+
+func (d *Daemon) localPresetAgent(name string) string {
+	if all := d.agentPresets.Load(); name != "" && all != nil {
+		return (*all)[name].Agent
+	}
+	return ""
+}
+
+func autoStartParams(c autoCard, agent string, preset DispatchPreset) map[string]any {
+	params := map[string]any{"agent": agent, "task": c.id, "task_session": c.sess.Name(), "task_mail": true}
+	switch {
+	case c.preset != "":
+		params["preset"] = c.preset
+		delete(params, "agent")
+		if c.harness != "" {
+			params["agent"] = agent
+		}
+	case c.harness == "" || c.harness == preset.Agent:
+		for k, v := range map[string]string{"model": preset.Model, "effort": preset.Effort, "permission_mode": preset.PermissionMode} {
+			if v != "" {
+				params[k] = v
+			}
+		}
+		if preset.Preset != "" {
+			params["preset"] = preset.Preset
+		}
+	}
+	return params
 }

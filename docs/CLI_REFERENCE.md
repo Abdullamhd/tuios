@@ -1255,7 +1255,7 @@ is ready for a prompt.
 
 **Usage:**
 ```bash
-tuios start-agent [<agent>] [--preset <name>] [-s [<host>|any:]<session>] [--name <name>] [--cwd <dir> | --repo <dir> | --clone] [--workspace <n>] [--focus] [--prompt <prompt>] [--ready-timeout <ms>] [--no-wait] [--protocol acp|codex] [--env NAME[=VALUE]]... [--grants <grant>[,<grant>...]] [--task <id>] [--parent <window-id>] [--model <model>] [--effort <level>] [--permission-mode <mode>] [--account <name>] [--print-id] [--json] [-- <args>...]
+tuios start-agent [<agent>] [--preset <name>] [-s [<host>|any:]<session>] [--name <name>] [--cwd <dir> | --repo <dir> | --clone] [--workspace <n>] [--focus] [--prompt <prompt>] [--ready-timeout <ms>] [--no-wait] [--protocol acp|codex] [--env NAME[=VALUE]]... [--grants <grant>[,<grant>...]] [--task <id>] [--parent <window-id>] [--model <model>] [--effort <level>] [--permission-mode <mode>] [--account <name>] [--secret <NAME>]... [--print-id] [--json] [-- <args>...]
 ```
 
 `--parent` names the agent pane the new agent reports to, by window id. It
@@ -1276,6 +1276,12 @@ that runs it, so it works with `-s HOST:SESSION`. The name is letters, digits,
 dot, dash and underscore, and the folder must exist and stay inside
 `~/.claude-accounts` after links are followed. It is refused together with
 `--env CLAUDE_CONFIG_DIR`.
+
+`--secret NAME` gives the agent a secret of the secret store on the machine
+that runs it, as env of that name. Repeatable. The value never passes through
+the command; over a link it needs the `secrets` grant. A preset can name its
+own `account` and `secrets`, and its own env, which the machine that runs the
+agent reads from its own config, so it works over a link too.
 
 `--task` claims a task card of the session for the new pane as soon as the
 pane exists. The card must be held by no pane, not blocked and not done, and
@@ -3347,8 +3353,10 @@ From inside a pane, changing a card needs the `task` grant. A pane claims
 only for itself and finishes, stages, blocks or releases only the card it
 holds, unless it holds `admin`. `rm` from a pane needs `admin`.
 
-`add` also takes `--harness ID`, the agent the card is for, and `--ask-first`,
-which keeps the card for a person to start.
+`add` also takes `--harness ID`, the agent the card is for, `--preset NAME`,
+an `[agents.presets]` entry that dispatch starts for the card with its account
+and secrets (from a pane it needs `admin`), and `--ask-first`, which keeps the
+card for a person to start.
 
 `done` from the pane that holds the card is its agent saying the work is
 done: the card is let go and goes on to `review`, or to `verify` when the
@@ -3404,7 +3412,8 @@ Cards over a cap wait, and the status says how many. A card in doing is never
 started by auto: one let go mid-work (its pane closed, a restart) waits for
 you, so a restart never starts a second agent. Auto needs a preset: `mode
 auto --agent claude [--model M] [--effort E] [--permission-mode P]`, or
-`preset` with the same flags. With no `--permission-mode` the agent runs in
+`preset` with the same flags. `--preset NAME` names an `[agents.presets]`
+entry instead, which auto starts with its account and secrets. With no `--permission-mode` the agent runs in
 its own default mode; auto never turns approvals off unless you name such a
 mode. A start that fails counts toward the 3 failures in a row, and auto
 closes what it opened for it: the agent's pane, its session and its

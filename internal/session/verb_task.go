@@ -8,7 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Gaurav-Gosain/tuios/internal/config"
 	"github.com/Gaurav-Gosain/tuios/internal/federation"
+	"github.com/Gaurav-Gosain/tuios/internal/harness"
 	"github.com/Gaurav-Gosain/tuios/internal/testknob"
 )
 
@@ -91,6 +93,7 @@ type TaskRow struct {
 	// waits for a person, and Dispatched says dispatch made its last claim
 	// (task_dispatch.go).
 	Harness    string `json:"harness,omitempty"`
+	Preset     string `json:"preset,omitempty"`
 	AskFirst   bool   `json:"ask_first,omitempty"`
 	Dispatched bool   `json:"dispatched,omitempty"`
 	// Machine is where the card's agent starts: empty for the owner,
@@ -148,7 +151,7 @@ func taskRow(sess *Session, st *SessionState, tk *TaskState) TaskRow {
 		Blocked: tk.Blocked,
 	}
 	row.Project = tk.Project
-	row.Harness, row.AskFirst, row.Dispatched = tk.Harness, tk.AskFirst, tk.Dispatched
+	row.Harness, row.Preset, row.AskFirst, row.Dispatched = tk.Harness, tk.Preset, tk.AskFirst, tk.Dispatched
 	row.Machine = tk.Machine
 	row.Attempts, row.Note, row.Work, row.Verify = tk.Attempts, tk.Note, tk.Work, tk.Verify
 	row.AttachmentCount = len(tk.Attachments)
@@ -248,6 +251,7 @@ type addTaskParams struct {
 	HumanNonce string `json:"human_nonce"`
 	Project    string `json:"project"`
 	Harness    string `json:"harness"`
+	Preset     string `json:"preset"`
 	AskFirst   bool   `json:"ask_first"`
 	Machine    string `json:"machine"`
 }
@@ -275,12 +279,20 @@ func (d *Daemon) verbAddTask(cs *connState, params json.RawMessage) (any, *verbE
 	if harnessName != p.Harness || strings.ContainsAny(harnessName, " /") {
 		return nil, invalidParam("harness", "harness is one agent's id, such as claude-code")
 	}
+	if reg := d.agentMatcher.registry; reg != nil && harnessName != "" {
+		if m, _, ok := reg.Resolve(harnessName); ok {
+			harnessName = m.ID
+		}
+	}
 	machine := printableClaim(p.Machine, 64)
 	if machine != p.Machine || strings.ContainsAny(machine, " /:") {
 		return nil, invalidParam("machine", "machine is any, or one machine's [hosts] name. Omit it for this machine")
 	}
 	if machine == federation.LocalHostName {
 		machine = ""
+	}
+	if verr := d.cardPreset(cs, p.Preset, machine); verr != nil {
+		return nil, verr
 	}
 	sess, verr := d.resolveVerbSession(cs, p.Session)
 	if verr != nil {
@@ -310,6 +322,7 @@ func (d *Daemon) verbAddTask(cs *connState, params json.RawMessage) (any, *verbE
 			At:       now,
 			Project:  project,
 			Harness:  harnessName,
+			Preset:   p.Preset,
 			AskFirst: p.AskFirst,
 			Machine:  machine,
 		}
@@ -927,4 +940,40 @@ func (d *Daemon) publishReleased(sess *Session, rows []TaskRow, reason string) {
 		d.taskEvent(sess, EventTaskChanged, TaskActionReleased, "", reason, row)
 		d.afterTaskEvent(sess, TaskActionReleased, "", reason, row)
 	}
+}
+
+func (d *Daemon) cardPreset(cs *connState, name, machine string) *verbError {
+	if name == "" {
+		return nil
+	}
+	if !harness.LaunchValueOK(name) {
+		return invalidParam("preset", "preset is the name of an [agents.presets] entry")
+	}
+	var preset config.AgentPreset
+	if machine == "" {
+		ok := false
+		if all := d.agentPresets.Load(); all != nil {
+			preset, ok = (*all)[name]
+		}
+		if !ok {
+			return invalidParam("preset", "there is no preset "+echoName(name)+" in [agents.presets]", d.agentPresetNames()...)
+		}
+	}
+	what := "a card with preset " + echoName(name)
+	switch {
+	case cs == nil:
+	case cs.paneOnly || cs.scope.Load() != nil:
+		return newVerbError(ErrVerbForbidden, what+" is refused on a restricted connection")
+	case cs.viaLink:
+		caps := []string{config.LinkAllowOpen}
+		if machine != "" || preset.Account != "" || len(preset.Secrets) > 0 {
+			caps = append(caps, config.LinkAllowSecrets)
+		}
+		return d.checkLinkCaps(cs, what, caps)
+	default:
+		if pa := d.paneAuthority(cs); pa != nil && !pa.grants.Has(GrantAdmin) {
+			return newVerbError(ErrVerbForbidden, what+" needs the admin grant from a pane: dispatch starts the preset with its own grants, account and secrets")
+		}
+	}
+	return nil
 }

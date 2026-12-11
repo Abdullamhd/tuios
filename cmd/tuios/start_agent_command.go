@@ -16,6 +16,7 @@ import (
 func newStartAgentCommand() *cobra.Command {
 	var sessionName, name, cwd, repo, prompt, protocol, task, parent, preset string
 	var model, effort, permissionMode, account string
+	var secrets []string
 	var env, grants []string
 	var workspace, readyTimeout int
 	var focus, clone, jsonOutput, printID, noWait bool
@@ -151,7 +152,7 @@ the id printed when the agent is not ready, and the command exits non-zero.`,
 			return runStartAgent(startAgentOptions{
 				session: sessionName, agent: positional[0], args: extra, name: name, cwd: cwd, repo: repo, prompt: prompt, protocol: protocol,
 				env: callerEnv, explicitEnv: len(env) > 0, workspace: workspace, readyTimeout: readyTimeout, focus: focus, clone: clone,
-				grants: grants, task: task, parent: parent, model: model, effort: effort, permissionMode: permissionMode, account: account,
+				grants: grants, task: task, parent: parent, model: model, effort: effort, permissionMode: permissionMode, account: account, secrets: secrets,
 				preset: preset, printID: printID, noWait: noWait,
 			}, jsonOutput)
 		},
@@ -168,6 +169,7 @@ the id printed when the agent is not ready, and the command exits non-zero.`,
 	cmd.Flags().StringVar(&model, "model", "", "The model, passed with the harness's own model flag")
 	cmd.Flags().StringVar(&effort, "effort", "", "The effort, one the harness lists, such as low, medium or high")
 	cmd.Flags().StringVar(&account, "account", "", "The Claude account to start as: a folder in ~/.claude-accounts on the machine that runs the agent, given as CLAUDE_CONFIG_DIR. Works with -s HOST:SESSION")
+	cmd.Flags().StringArrayVar(&secrets, "secret", nil, "Give the agent a secret of the secret store on the machine that runs it, by name, as env of that name. Repeatable. Never the value")
 	cmd.Flags().StringVar(&permissionMode, "permission-mode", "", "The permission mode, one the harness lists, such as plan or acceptEdits")
 	cmd.Flags().StringVar(&task, "task", "", "A task card of the session, such as t3, to claim for the new pane")
 	cmd.Flags().StringVar(&protocol, "protocol", "", "Run the agent headless over acp or codex (the Codex app-server) instead of in its own TUI")
@@ -189,6 +191,7 @@ type startAgentOptions struct {
 	task                                    string
 	parent                                  string
 	model, effort, permissionMode, account  string
+	secrets                                 []string
 	args                                    []string
 	env                                     map[string]string
 	explicitEnv                             bool
@@ -402,6 +405,9 @@ func startAgentParams(o startAgentOptions, host string) map[string]any {
 	}
 	if len(o.args) > 0 {
 		params["args"] = o.args
+	}
+	if len(o.secrets) > 0 {
+		params["secrets"] = o.secrets
 	}
 	if env := startAgentEnv(o, host); len(env) > 0 {
 		params["env"] = env

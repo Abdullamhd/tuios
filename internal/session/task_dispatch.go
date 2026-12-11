@@ -76,7 +76,10 @@ func (b *dispatchBoard) keep() bool {
 // default, so auto turns approvals off only when the person named a mode
 // that does.
 type DispatchPreset struct {
-	Agent          string `json:"agent"`
+	Agent string `json:"agent"`
+	// Preset names an [agents.presets] entry of this machine; auto starts
+	// it, with its account and secrets, for cards that name none.
+	Preset         string `json:"preset,omitempty"`
 	Model          string `json:"model,omitempty"`
 	Effort         string `json:"effort,omitempty"`
 	PermissionMode string `json:"permission_mode,omitempty"`

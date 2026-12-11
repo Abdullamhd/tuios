@@ -96,6 +96,9 @@ type TaskState struct {
 	// Harness is the agent the card is for, such as claude-code. Pull
 	// dispatch offers it only to that agent; empty is any agent.
 	Harness string `json:"harness,omitempty"`
+	// Preset names an [agents.presets] entry of the machine that starts the
+	// card's agent; dispatch starts that preset, with its account and secrets.
+	Preset string `json:"preset,omitempty"`
 	// AskFirst marks a card that waits for a person to start it: dispatch
 	// never offers it (task_dispatch.go).
 	AskFirst bool `json:"ask_first,omitempty"`

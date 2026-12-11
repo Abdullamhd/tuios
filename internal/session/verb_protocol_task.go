@@ -83,6 +83,7 @@ func taskVerbs() map[string]verbEntry {
 				{Name: "stage", Type: "string", Accepted: TaskStages, Default: TaskStageTodo},
 				{Name: "project", Type: "string"},
 				{Name: "harness", Type: "string"},
+				{Name: "preset", Type: "string"},
 				{Name: "ask_first", Type: "bool", Default: "false"},
 				{Name: "machine", Type: "string"},
 				humanNonce,

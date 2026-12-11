@@ -1,6 +1,7 @@
 package session
 
 import (
+	"cmp"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -19,6 +20,7 @@ type taskDispatchParams struct {
 	Quiet          string `json:"quiet"`
 	HumanNonce     string `json:"human_nonce"`
 	Agent          string `json:"agent"`
+	Preset         string `json:"preset"`
 	Model          string `json:"model"`
 	Effort         string `json:"effort"`
 	PermissionMode string `json:"permission_mode"`
@@ -31,8 +33,20 @@ type taskDispatchParams struct {
 
 func (d *Daemon) presetParam(p taskDispatchParams) (*DispatchPreset, *verbError) {
 	agent := strings.TrimSpace(p.Agent)
+	if p.Preset != "" {
+		all := d.agentPresets.Load()
+		if all == nil || (*all)[p.Preset].Agent == "" {
+			return nil, invalidParam("preset", "there is no preset "+echoName(p.Preset)+" with an agent in [agents.presets]", d.agentPresetNames()...)
+		}
+		agent = cmp.Or(agent, (*all)[p.Preset].Agent)
+	}
 	if agent == "" {
 		return nil, nil
+	}
+	if reg := d.agentMatcher.registry; reg != nil {
+		if m, _, ok := reg.Resolve(agent); ok {
+			agent = m.ID
+		}
 	}
 	if !harness.LaunchValueOK(agent) {
 		return nil, invalidParam("agent", "agent is one harness id or program name, such as claude")
@@ -46,7 +60,7 @@ func (d *Daemon) presetParam(p taskDispatchParams) (*DispatchPreset, *verbError)
 	if machine != "" && machine != TaskMachineAny && machine != dispatchMachineHere && !slices.Contains(d.farHosts(), machine) {
 		return nil, invalidParam("machine", "machine is here, any, or a linked machine")
 	}
-	return &DispatchPreset{Agent: agent, Model: p.Model, Effort: p.Effort, PermissionMode: p.PermissionMode, Machine: machine}, nil
+	return &DispatchPreset{Agent: agent, Preset: p.Preset, Model: p.Model, Effort: p.Effort, PermissionMode: p.PermissionMode, Machine: machine}, nil
 }
 
 func (d *Daemon) dispatchBoardParam(cs *connState, p taskDispatchParams, need bool) (string, *Session, *verbError) {
@@ -261,6 +275,7 @@ func taskDispatchVerbs(humanNonce verbParam) map[string]verbEntry {
 				verbParam{Name: "mode", Type: "string", Accepted: DispatchModes},
 				verbParam{Name: "quiet", Type: "string"},
 				verbParam{Name: "agent", Type: "string"},
+				verbParam{Name: "preset", Type: "string"},
 				verbParam{Name: "model", Type: "string"},
 				verbParam{Name: "effort", Type: "string"},
 				verbParam{Name: "permission_mode", Type: "string"},

@@ -89,6 +89,10 @@
         "description": "With preset or mode auto: the agent auto starts. A card's own agent comes first."
       },
       {
+        "name": "preset",
+        "description": "An [agents.presets] entry of this machine that auto starts for cards that name no preset, with its account and secrets. Then agent may be left out."
+      },
+      {
         "name": "model",
         "description": "With preset: as start-agent takes it."
       },

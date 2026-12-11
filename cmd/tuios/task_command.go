@@ -198,7 +198,7 @@ func projectFlag(v string) (string, error) {
 
 func newTaskAddCommand() *cobra.Command {
 	var f taskFlags
-	var prompt, stage, project, harnessID, machine string
+	var prompt, stage, project, harnessID, machine, preset string
 	var askFirst bool
 	cmd := &cobra.Command{
 		Use:   "add [-p PROMPT] [--stage S] [--project URL] [--harness ID] [--machine M] [--ask-first] TITLE...",
@@ -245,6 +245,9 @@ machine's name. Omit it for this machine.`,
 			if harnessID != "" {
 				params["harness"] = harnessID
 			}
+			if preset != "" {
+				params["preset"] = preset
+			}
 			if askFirst {
 				params["ask_first"] = true
 			}
@@ -261,6 +264,7 @@ machine's name. Omit it for this machine.`,
 	cmd.Flags().StringVar(&stage, "stage", "", "The stage it starts in: "+strings.Join(session.TaskStages, ", "))
 	cmd.Flags().StringVar(&project, "project", "", "The repository the card is for, by origin URL, or . for this folder's")
 	cmd.Flags().StringVar(&harnessID, "harness", "", "The agent the card is for, such as claude-code (default: any agent)")
+	cmd.Flags().StringVar(&preset, "preset", "", "The [agents.presets] entry dispatch starts for the card, with its account and secrets")
 	cmd.Flags().BoolVar(&askFirst, "ask-first", false, "Keep the card for a person to start: dispatch never gives it to an agent")
 	cmd.Flags().StringVar(&machine, "machine", "", "Where the card's agent starts: any, or a linked machine's name (default: this machine)")
 	_ = cmd.RegisterFlagCompletionFunc("stage", cobra.FixedCompletions(session.TaskStages, cobra.ShellCompDirectiveNoFileComp))

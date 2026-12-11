@@ -106,7 +106,10 @@ verify is refused from every pane.`,
 				}
 				params["project"] = url
 			}
-			if preset.Agent != "" {
+			if preset.Preset != "" {
+				params["preset"] = preset.Preset
+			}
+			if preset.Agent != "" || preset.Preset != "" {
 				params["agent"], params["model"], params["effort"], params["permission_mode"], params["machine"] = preset.Agent, preset.Model, preset.Effort, preset.PermissionMode, preset.Machine
 			}
 			return runTaskDispatch(os.Stdout, f, verb, params)
@@ -115,6 +118,7 @@ verify is refused from every pane.`,
 	f.register(cmd)
 	cmd.Flags().StringVar(&project, "project", "", "The project board, by origin URL, or . for this folder's (default: the session's own cards)")
 	cmd.Flags().StringVar(&preset.Agent, "agent", "", "The agent auto starts, such as claude")
+	cmd.Flags().StringVar(&preset.Preset, "preset", "", "An [agents.presets] entry auto starts, with its account and secrets (then --agent may be left out)")
 	cmd.Flags().StringVar(&preset.Model, "model", "", "Its model")
 	cmd.Flags().StringVar(&preset.Effort, "effort", "", "Its effort")
 	cmd.Flags().StringVar(&preset.PermissionMode, "permission-mode", "", "Its permission mode (default: its own)")

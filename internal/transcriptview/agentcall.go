@@ -99,7 +99,7 @@ var talkSpecs = map[string]callSpec{
 	"ask-human": {CallAskHuman, flagSet("session=", "window=", "option=", "timeout=", "no-wait", "request-id=", "json"),
 		map[byte]string{'s': "session", 'w': "window", 'o': "option", 'h': "help"}},
 	"start-agent": {CallStart, flagSet("session=", "name=", "cwd=", "repo=", "clone", "workspace=", "focus", "prompt=", "parent=",
-		"model=", "effort=", "permission-mode=", "account=", "task=", "protocol=", "ready-timeout=", "env=", "grants=", "preset=", "print-id",
+		"model=", "effort=", "permission-mode=", "account=", "secret=", "task=", "protocol=", "ready-timeout=", "env=", "grants=", "preset=", "print-id",
 		"no-wait", "json"), map[byte]string{'s': "session", 'h': "help"}},
 	"delegate": {CallDelegate, flagSet("session=", "agent=", "role=", "isolation=", "name=", "cwd=", "parent=", "wait=",
 		"ready-timeout=", "env=", "grants=", "json"), map[byte]string{'s': "session", 'h': "help"}},

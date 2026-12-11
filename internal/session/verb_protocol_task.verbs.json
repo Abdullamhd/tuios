@@ -27,6 +27,10 @@
         "description": "The agent the card is for, such as claude-code. Pull dispatch gives it only to that agent. Omit for any agent."
       },
       {
+        "name": "preset",
+        "description": "An [agents.presets] entry that dispatch starts for the card, with its account and secrets. On this machine it must exist; one that hands out an account or secrets needs what start-agent with secrets needs."
+      },
+      {
         "name": "ask_first",
         "description": "The card waits for a person to start it: dispatch never gives it to an agent."
       },
