@@ -928,6 +928,7 @@ func (d *Daemon) verbFan(cs *connState, params json.RawMessage) (any, *verbError
 			if launches[i], verr = d.withChoice(launches[i], p.launchChoice); verr != nil {
 				return verr
 			}
+			env = launches[i].withAskEnv(env)
 			if launches[i].argv, verr = d.clampChildMode(cs, "fan", launches[i].harness, launches[i].argv, env, false); verr != nil {
 				return verr
 			}

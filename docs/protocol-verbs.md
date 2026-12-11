@@ -453,7 +453,7 @@ Say for each harness whether it can start an agent on this machine: its program 
 
 | Result field | Type | Description |
 |---|---|---|
-| `agents` | []object | One per harness, by id: harness, name, command, installed, signed_in (yes, no or unknown; absent for a harness with no check), usage_limit; version, the harness's own version number, when its manifest has version_args; key_env, the env names it reads an API key from (names only: compare them with secret-list); ask, how start-agent's permission mode ask makes it ask before acting: flag (with ask_args), default (it asks with no flag), or absent when tuios knows no way. |
+| `agents` | []object | One per harness, by id: harness, name, command, installed, signed_in (yes, no or unknown; absent for a harness with no check), usage_limit; version, the harness's own version number, when its manifest has version_args; key_env, the env names it reads an API key from (names only: compare them with secret-list); ask, how start-agent's permission mode ask makes it ask before acting: flag (with ask_args), env (tuios sets the harness's own permission env, such as opencode's OPENCODE_PERMISSION), default (it asks with no flag), or absent when tuios knows no way. |
 | `repo` | string | found, none or many. |
 | `load` | object | cores, load1, load_ok, mem_pct, working, starting, started, instance. |
 | `cap` | int | [tasks] machine_cap, 0 for none. |

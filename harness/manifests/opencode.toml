@@ -94,7 +94,11 @@ keep_source = "opencode --help, opencode 2.2.0"
 version_args = ["--version"]
 # Asks before acting: opencode 1.18.35 reads OPENCODE_PERMISSION (measured
 # with opencode debug config in a stub HOME, 11 Dec 2026): edit and bash ask.
-ask_env = ['OPENCODE_PERMISSION={"edit":"ask","bash":"ask"}']
+# It beats opencode.json and OPENCODE_CONFIG_CONTENT, but a repo's per-agent
+# permission and .opencode/agent files would still win, so project config is
+# off; the caller's own config env is dropped.
+ask_env = ['OPENCODE_PERMISSION={"edit":"ask","bash":"ask"}', "OPENCODE_DISABLE_PROJECT_CONFIG=1"]
+ask_env_drop = ["OPENCODE_CONFIG_CONTENT", "OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR"]
 # key_env from the harnesses study (tuios-desktop docs/research/connect/harnesses.md, section 4).
 key_env = ["DEEPSEEK_API_KEY", "AZURE_API_KEY", "AZURE_COGNITIVE_SERVICES_API_KEY", "GEMINI_API_KEY"]
 model_flag      = "--model"

@@ -61,6 +61,9 @@ type Launch struct {
 	// AskEnv are NAME=VALUE pairs set on the agent's process to make it ask,
 	// for a harness that takes its permissions from env (opencode).
 	AskEnv []string `toml:"ask_env"`
+	// AskEnvDrop names env the caller may not set when ask is on: config
+	// that could undo AskEnv.
+	AskEnvDrop []string `toml:"ask_env_drop"`
 	// AddDirFlag gives the harness one more directory it may work in, once
 	// per directory (Claude Code's --add-dir). A start-agent preset's
 	// add_dirs go through it; a harness without one refuses them.
@@ -151,6 +154,11 @@ func (l *Launch) normalize() error {
 			return errorf("ask_args %q: letters, digits and _ . / : = + - only", a)
 		}
 	}
+	for _, k := range l.AskEnvDrop {
+		if !keyEnvName.MatchString(k) {
+			return errorf("ask_env_drop %q: an env name in capitals", k)
+		}
+	}
 	for _, kv := range l.AskEnv {
 		if k, _, ok := strings.Cut(kv, "="); !ok || !keyEnvName.MatchString(k) {
 			return errorf("ask_env %q: NAME=VALUE with an env name in capitals", kv)
@@ -215,4 +223,25 @@ func (l Launch) Ask() string {
 		return "default"
 	}
 	return ""
+}
+
+// WithAskEnv returns env with every name AskEnv sets or AskEnvDrop names
+// removed, then AskEnv added last, so the process sees tuios's values.
+func (l Launch) WithAskEnv(env []string) []string {
+	if len(l.AskEnv) == 0 {
+		return env
+	}
+	drop := slices.Clone(l.AskEnvDrop)
+	for _, kv := range l.AskEnv {
+		k, _, _ := strings.Cut(kv, "=")
+		drop = append(drop, k)
+	}
+	out := make([]string, 0, len(env)+len(l.AskEnv))
+	for _, kv := range env {
+		k, _, _ := strings.Cut(kv, "=")
+		if !slices.Contains(drop, k) {
+			out = append(out, kv)
+		}
+	}
+	return append(out, l.AskEnv...)
 }

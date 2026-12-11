@@ -1245,7 +1245,11 @@ func (s *spawnSheet) spec(i int) string {
 	if s.attemptAgent(i) != s.agent {
 		return cmd
 	}
-	args, _ := harness.LaunchArgs(&harness.Manifest{DisplayName: cmd, Launch: s.launch()}, s.launchChoice())
+	ch := s.launchChoice()
+	if ch.Permission == harness.AskPermission {
+		ch.Permission = ""
+	}
+	args, _ := harness.LaunchArgs(&harness.Manifest{DisplayName: cmd, Launch: s.launch()}, ch)
 	for _, a := range args {
 		cmd += " " + shquote.Quote(a)
 	}
@@ -1337,6 +1341,9 @@ func (m *OS) spawnStart() tea.Cmd {
 		specs := make([]string, s.attempts)
 		for i := range specs {
 			specs[i] = s.spec(i)
+		}
+		if s.launchChoice().Permission == harness.AskPermission {
+			params["permission_mode"] = harness.AskPermission
 		}
 		if slices.Equal(specs, slices.Repeat(specs[:1], len(specs))) {
 			params["agent"] = specs[0]

@@ -30,6 +30,14 @@ type agentLaunch struct {
 	argv       []string
 	harness    string
 	daemonPath bool
+	ask        *harness.Launch
+}
+
+func (l agentLaunch) withAskEnv(env []string) []string {
+	if l.ask == nil {
+		return env
+	}
+	return l.ask.WithAskEnv(env)
 }
 
 func (l agentLaunch) pathFrom(callerSent bool) string {
@@ -412,6 +420,10 @@ func (d *Daemon) withChoice(l agentLaunch, c launchChoice) (agentLaunch, *verbEr
 	}
 	if len(extra) > 0 {
 		l.argv = append(slices.Clip(l.argv), extra...)
+	}
+	if c.PermissionMode == harness.AskPermission && m != nil && len(m.Launch.AskEnv) > 0 {
+		launch := m.Launch
+		l.ask = &launch
 	}
 	return l, nil
 }
