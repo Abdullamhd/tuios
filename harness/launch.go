@@ -53,6 +53,11 @@ type Launch struct {
 	// KeyEnv are the env names the harness reads an API key from, so a
 	// person can see which of them the secret store holds. Names only.
 	KeyEnv []string `toml:"key_env"`
+	// AskArgs make the harness ask the person before it runs a command or
+	// edits a file; AsksByDefault says it does so with no flag. start-agent's
+	// permission mode "ask" uses them, and refuses a harness with neither.
+	AskArgs       []string `toml:"ask_args"`
+	AsksByDefault bool     `toml:"asks_by_default"`
 	// AddDirFlag gives the harness one more directory it may work in, once
 	// per directory (Claude Code's --add-dir). A start-agent preset's
 	// add_dirs go through it; a harness without one refuses them.
@@ -135,6 +140,14 @@ func (l *Launch) normalize() error {
 			return errorf("version_args %q: letters, digits and _ . / : = + - only", a)
 		}
 	}
+	if len(l.AskArgs) > 8 {
+		return errorf("ask_args has %d arguments, limit 8", len(l.AskArgs))
+	}
+	for _, a := range l.AskArgs {
+		if !safeResumeToken(a) {
+			return errorf("ask_args %q: letters, digits and _ . / : = + - only", a)
+		}
+	}
 	for _, k := range l.KeyEnv {
 		if !keyEnvName.MatchString(k) {
 			return errorf("key_env %q: an env name in capitals, digits and _", k)
@@ -175,4 +188,21 @@ func (l *Launch) Version(output []byte) string {
 		return ""
 	}
 	return v
+}
+
+// AskPermission is the permission mode that means "ask the person before
+// running a command or editing a file", for every harness: Launch.AskArgs
+// says how each one does it.
+const AskPermission = "ask"
+
+// Ask says how the harness can be made to ask before acting: "flag" (its
+// AskArgs), "default" (it does with no flag), or "" (tuios knows no way).
+func (l Launch) Ask() string {
+	switch {
+	case len(l.AskArgs) > 0:
+		return "flag"
+	case l.AsksByDefault:
+		return "default"
+	}
+	return ""
 }

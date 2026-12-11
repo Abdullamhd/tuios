@@ -66,6 +66,9 @@ func TestReadinessGivesVersionAndKeyNames(t *testing.T) {
 	if a := got["claude-code"]; a.Version != "2.1.345" || a.SignedIn != SignedInNo || len(a.KeyEnv) != 2 || a.KeyEnv[0] != "ANTHROPIC_API_KEY" {
 		t.Errorf("claude-code = %+v", a)
 	}
+	if a := got["claude-code"]; a.Ask != "flag" || len(a.AskArgs) != 2 {
+		t.Errorf("claude-code ask = %q %v, want flag with its args", a.Ask, a.AskArgs)
+	}
 	if a := got["codex"]; a.Version != "0.177.0" || a.SignedIn != SignedInYes || len(a.KeyEnv) != 2 {
 		t.Errorf("codex = %+v", a)
 	}

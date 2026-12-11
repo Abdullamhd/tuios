@@ -40,6 +40,10 @@ type AgentReadiness struct {
 	// how to ask; KeyEnv the env names it reads an API key from.
 	Version string   `json:"version,omitempty"`
 	KeyEnv  []string `json:"key_env,omitempty"`
+	// Ask is how the harness asks before acting: flag (with AskArgs),
+	// default, or empty when tuios knows no way.
+	Ask     string   `json:"ask,omitempty"`
+	AskArgs []string `json:"ask_args,omitempty"`
 	// UsageLimit says a pane of this harness here is errored with a usage
 	// limit, so a new agent of it would stop the same way.
 	UsageLimit bool `json:"usage_limit,omitempty"`
@@ -117,7 +121,8 @@ func (d *Daemon) readiness(cs *connState, p readinessParams) (readinessAnswer, *
 		if !ok || m == nil {
 			continue
 		}
-		r := AgentReadiness{Harness: m.ID, Name: m.DisplayName, Command: cmd, UsageLimit: limited[m.ID], KeyEnv: m.Launch.KeyEnv}
+		r := AgentReadiness{Harness: m.ID, Name: m.DisplayName, Command: cmd, UsageLimit: limited[m.ID], KeyEnv: m.Launch.KeyEnv,
+			Ask: m.Launch.Ask(), AskArgs: m.Launch.AskArgs}
 		var path string
 		var err error
 		if pathList != "" {

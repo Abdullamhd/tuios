@@ -124,6 +124,8 @@ source          = "Ink parse-keypress reads CR as return, LF as another key; not
 
 [launch]
 version_args = ["--version"]
+# Asks before acting: gemini --help: default (prompt for approval) (11 Dec 2026).
+ask_args = ["--approval-mode", "default"]
 # key_env from the harnesses study (tuios-desktop docs/research/connect/harnesses.md, section 4).
 key_env = ["GEMINI_API_KEY"]
 source = "gemini-cli --version, measured 11 Dec 2026"

@@ -124,4 +124,6 @@ source = "herdr src/agent_resume.rs; not measured"
 
 [launch]
 version_args = ["--version"]
+# Asks before acting: hermes --help: it asks for dangerous commands unless --yolo (11 Dec 2026).
+asks_by_default = true
 source = "hermes --version, measured 11 Dec 2026"

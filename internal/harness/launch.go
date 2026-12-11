@@ -51,6 +51,15 @@ func LaunchArgs(m *harness.Manifest, c LaunchChoice) ([]string, error) {
 	if err := add("effort", l.EffortFlag, c.Effort, l.Efforts, false); err != nil {
 		return nil, err
 	}
+	if c.Permission == harness.AskPermission {
+		switch {
+		case len(l.AskArgs) > 0:
+			return append(out, l.AskArgs...), nil
+		case l.AsksByDefault:
+			return out, nil
+		}
+		return nil, errfmt.Errorf("%s has no way that tuios knows to make it ask before it runs a command or edits a file", name)
+	}
 	if c.Permission != "" && c.Permission == l.DefaultPermission {
 		return out, nil
 	}

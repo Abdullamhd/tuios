@@ -453,7 +453,7 @@ Say for each harness whether it can start an agent on this machine: its program 
 
 | Result field | Type | Description |
 |---|---|---|
-| `agents` | []object | One per harness, by id: harness, name, command, installed, signed_in (yes, no or unknown; absent for a harness with no check), usage_limit; version, the harness's own version number, when its manifest has version_args; key_env, the env names it reads an API key from (names only: compare them with secret-list). |
+| `agents` | []object | One per harness, by id: harness, name, command, installed, signed_in (yes, no or unknown; absent for a harness with no check), usage_limit; version, the harness's own version number, when its manifest has version_args; key_env, the env names it reads an API key from (names only: compare them with secret-list); ask, how start-agent's permission mode ask makes it ask before acting: flag (with ask_args), default (it asks with no flag), or absent when tuios knows no way. |
 | `repo` | string | found, none or many. |
 | `load` | object | cores, load1, load_ok, mem_pct, working, starting, started, instance. |
 | `cap` | int | [tasks] machine_cap, 0 for none. |
@@ -6077,7 +6077,7 @@ Start an agent in a new pane of a session and answer once it is ready for a prom
 | `parent` | string |  |  | The agent pane the new agent reports to, by window id or a unique start of it. Omit it from an agent pane: that pane is the parent. A pane may name itself or a pane it could type into, and the person may name any agent pane. A chain of agents stops at 8: a deeper start is refused. |
 | `model` | string |  |  | The model, passed with the flag the harness's manifest names ([launch] model_flag). One word, not starting with -. Refused for a harness with no model flag. |
 | `effort` | string |  |  | The effort, one of the harness's [launch] efforts, passed with its effort flag. Refused for a harness with no effort flag. |
-| `permission_mode` | string |  |  | The permission mode, one of the harness's [launch] permissions, passed with its permission flag. From an agent pane it is held to the caller's own mode. Refused for a harness with no permission flag. |
+| `permission_mode` | string |  |  | The permission mode, one of the harness's [launch] permissions, passed with its permission flag. From an agent pane it is held to the caller's own mode. Refused for a harness with no permission flag. ask, for any harness, makes it ask the person before it runs a command or edits a file, in its own way (agent-readiness ask_args); a harness tuios knows no way for is refused. |
 | `preset` | string |  |  | An [agents.presets] entry of this daemon's config to start from. A param the call passes wins over the preset's; args, add_dirs and after_ready are the preset's then the call's; env is the preset's with the call's on top; grants the call passes replace the preset's. An unknown name is refused with the names there are. |
 | `add_dirs` | []string |  |  | More directories the agent may work in, each passed with the harness's [launch] add_dir_flag (Claude Code: --add-dir), before args. ~ is this machine's home folder. Refused for a harness with no such flag. |
 | `after_ready` | []string |  |  | Steps sent once the agent is ready, in order and before prompt: a step that is one key name (Enter, Escape, Tab, C-c) is that key, anything else is typed as text. A step is refused while the pane waits on a prompt of its own, which stops the rest. |
