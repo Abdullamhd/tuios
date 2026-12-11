@@ -47,8 +47,10 @@ func TestReadinessSignInChecksDoNotRaceTheList(t *testing.T) {
 func TestReadinessGivesVersionAndKeyNames(t *testing.T) {
 	bin := t.TempDir()
 	for name, script := range map[string]string{
-		"claude": "#!/bin/sh\ncase \"$1\" in --version) echo '2.1.345 (Claude Code)';; *) echo '{\"loggedIn\": false}';; esac\n",
-		"codex":  "#!/bin/sh\ncase \"$1\" in --version) echo 'codex-cli 0.177.0';; *) echo 'Logged in using ChatGPT';; esac\n",
+		"claude":   "#!/bin/sh\ncase \"$1\" in --version) echo '2.1.345 (Claude Code)';; *) echo '{\"loggedIn\": false}';; esac\n",
+		"codex":    "#!/bin/sh\ncase \"$1\" in --version) echo 'codex-cli 0.177.0';; *) echo 'Logged in using ChatGPT';; esac\n",
+		"opencode": "#!/bin/sh\necho 1.18.35\n",
+		"pi":       "#!/bin/sh\necho 1.9.1\n",
 	} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
