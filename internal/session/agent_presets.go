@@ -45,24 +45,47 @@ type presetParams struct {
 	Effort         string            `json:"effort,omitempty"`
 	PermissionMode string            `json:"permission_mode,omitempty"`
 	Env            map[string]string `json:"env,omitempty"`
+	Account        string            `json:"account,omitempty"`
+	Secrets        []string          `json:"secrets,omitempty"`
 	AfterReady     []string          `json:"after_ready,omitempty"`
 	ReadyTimeout   int               `json:"ready_timeout,omitempty"`
 }
 
 func (d *Daemon) expandAgentPreset(params json.RawMessage) (json.RawMessage, *verbError) {
+	out, own, verr := d.expandPreset(params)
+	if verr != nil || len(own) == 0 {
+		return out, verr
+	}
+	var m map[string]json.RawMessage
+	_ = jsonx.Unmarshal(out, &m)
+	env := maps.Clone(own)
+	if raw, ok := m["env"]; ok {
+		var mine map[string]string
+		_ = jsonx.Unmarshal(raw, &mine)
+		maps.Copy(env, mine)
+	}
+	m["env"], _ = jsonx.Marshal(env)
+	merged, err := jsonx.Marshal(m)
+	if err != nil {
+		return nil, newVerbError(ErrVerbInternal, err.Error())
+	}
+	return merged, nil
+}
+
+func (d *Daemon) expandPreset(params json.RawMessage) (json.RawMessage, map[string]string, *verbError) {
 	var m map[string]json.RawMessage
 	if len(params) > 0 {
 		if verr := decodeParams(params, &m); verr != nil {
-			return nil, verr
+			return nil, nil, verr
 		}
 	}
 	raw, ok := m["preset"]
 	if !ok {
-		return params, nil
+		return params, nil, nil
 	}
 	var name string
 	if err := jsonx.Unmarshal(raw, &name); err != nil {
-		return nil, invalidParam("preset", "preset is the name of an [agents.presets] entry, as a string")
+		return nil, nil, invalidParam("preset", "preset is the name of an [agents.presets] entry, as a string")
 	}
 	delete(m, "preset")
 	var preset config.AgentPreset
@@ -76,13 +99,13 @@ func (d *Daemon) expandAgentPreset(params json.RawMessage) (json.RawMessage, *ve
 		if len(names) > 0 {
 			msg += ". The presets are " + strings.Join(names, ", ")
 		}
-		return nil, invalidParam("preset", msg, names...)
+		return nil, nil, invalidParam("preset", msg, names...)
 	}
 	env := map[string]string{}
 	for _, kv := range preset.Env {
 		k, v, ok := strings.Cut(kv, "=")
 		if !ok || k == "" {
-			return nil, invalidParam("preset", "preset "+echoName(name)+" has env "+echoName(kv)+": each is NAME=VALUE")
+			return nil, nil, invalidParam("preset", "preset "+echoName(name)+" has env "+echoName(kv)+": each is NAME=VALUE")
 		}
 		env[k] = v
 	}
@@ -93,8 +116,8 @@ func (d *Daemon) expandAgentPreset(params json.RawMessage) (json.RawMessage, *ve
 		}
 	}
 	from, _ := jsonx.Marshal(presetParams{Agent: preset.Agent, Cwd: cwd, Args: preset.Args, AddDirs: preset.AddDirs, Grants: preset.Grants,
-		Model: preset.Model, Effort: preset.Effort, PermissionMode: preset.PermissionMode, Env: env, AfterReady: preset.AfterReady,
-		ReadyTimeout: preset.ReadyTimeout})
+		Model: preset.Model, Effort: preset.Effort, PermissionMode: preset.PermissionMode, Account: preset.Account, Secrets: preset.Secrets,
+		AfterReady: preset.AfterReady, ReadyTimeout: preset.ReadyTimeout})
 	var fields map[string]json.RawMessage
 	_ = jsonx.Unmarshal(from, &fields)
 	for key, v := range fields {
@@ -102,27 +125,20 @@ func (d *Daemon) expandAgentPreset(params json.RawMessage) (json.RawMessage, *ve
 		switch {
 		case !has:
 			m[key] = v
-		case key == "env":
-			var mine map[string]string
-			if err := jsonx.Unmarshal(own, &mine); err != nil {
-				return nil, invalidParam(key, "env is an object of name to value")
-			}
-			maps.Copy(env, mine)
-			m[key], _ = jsonx.Marshal(env)
-		case key == "args" || key == "add_dirs" || key == "after_ready":
+		case key == "args" || key == "add_dirs" || key == "after_ready" || key == "secrets":
 			var theirs, mine []string
 			_ = jsonx.Unmarshal(v, &theirs)
 			if err := jsonx.Unmarshal(own, &mine); err != nil {
-				return nil, invalidParam(key, key+" is a list of strings")
+				return nil, nil, invalidParam(key, key+" is a list of strings")
 			}
 			m[key], _ = jsonx.Marshal(append(theirs, mine...))
 		}
 	}
 	out, err := jsonx.Marshal(m)
 	if err != nil {
-		return nil, newVerbError(ErrVerbInternal, err.Error())
+		return nil, nil, newVerbError(ErrVerbInternal, err.Error())
 	}
-	return out, nil
+	return out, env, nil
 }
 
 func (d *Daemon) verbAgentPreset(_ *connState, params json.RawMessage) (any, *verbError) {

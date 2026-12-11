@@ -193,6 +193,10 @@ func callerEnv(cs *connState, env map[string]string) ([]string, string, *verbErr
 			Detail: "Nothing was started. Call without env, and the program is found on this machine's PATH.",
 		})
 	}
+	return checkEnv(env)
+}
+
+func checkEnv(env map[string]string) ([]string, string, *verbError) {
 	if len(env) > callerEnvMaxVars {
 		return nil, "", invalidParam("env", "env carries at most 64 variables")
 	}

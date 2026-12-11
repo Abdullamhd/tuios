@@ -90,7 +90,7 @@ task claim needs. It is checked before anything starts.
 
 --preset starts from an [agents.presets.NAME] entry of your config, which
 names the agent and any of its args, add_dirs, grants, model, effort,
-permission_mode, env (NAME=VALUE), after_ready and ready_timeout. <agent> may
+permission_mode, env (NAME=VALUE), account, secrets, after_ready and ready_timeout. <agent> may
 then be left out. A flag you pass wins over the preset's; args, env and
 after_ready are the preset's then yours. add_dirs is one --add-dir (the
 harness's [launch] add_dir_flag) per directory. after_ready is sent once the

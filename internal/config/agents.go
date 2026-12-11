@@ -408,6 +408,13 @@ type AgentPreset struct {
 	// Env are variables for the agent, each NAME=VALUE. The caller's own
 	// --env wins for a name both set.
 	Env []string `toml:"env,omitempty"`
+	// Account is the Claude account folder in ~/.claude-accounts the agent
+	// runs as, as start-agent's account takes it.
+	Account string `toml:"account,omitempty"`
+	// Secrets are names in this machine's secret store the agent gets as
+	// env, as start-agent's secrets takes them; over a link they still need
+	// the secrets grant.
+	Secrets []string `toml:"secrets,omitempty"`
 	// AfterReady is sent to the agent once it is ready, step by step: a key
 	// name (Enter, Escape, Tab, C-c) is that key, anything else is typed as
 	// text. It is sent before --prompt.

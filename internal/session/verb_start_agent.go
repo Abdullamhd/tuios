@@ -41,7 +41,7 @@ func (d *Daemon) verbStartAgent(cs *connState, params json.RawMessage) (any, *ve
 		Secrets      []string          `json:"secrets"`
 		launchChoice
 	}
-	params, verr := d.expandAgentPreset(params)
+	params, presetEnv, verr := d.expandPreset(params)
 	if verr != nil {
 		return nil, verr
 	}
@@ -86,6 +86,19 @@ func (d *Daemon) verbStartAgent(cs *connState, params json.RawMessage) (any, *ve
 	env, pathList, verr := callerEnv(cs, p.Env)
 	if verr != nil {
 		return nil, verr
+	}
+	if len(presetEnv) > 0 {
+		for k := range p.Env {
+			delete(presetEnv, k)
+		}
+		own, ownPath, verr := checkEnv(presetEnv)
+		if verr != nil {
+			return nil, verr
+		}
+		env = append(own, env...)
+		if pathList == "" {
+			pathList = ownPath
+		}
 	}
 	if p.Account != "" {
 		if _, set := p.Env["CLAUDE_CONFIG_DIR"]; set {
