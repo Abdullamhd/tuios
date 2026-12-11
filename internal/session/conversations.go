@@ -22,7 +22,9 @@ type Conversation struct {
 	Session string `json:"session,omitempty"`
 	// Flags are the kept flags of the agent's command line, which the resume
 	// command carries (resumeFlagsOf).
-	Flags []string `json:"flags,omitempty"`
+	Flags   []string `json:"flags,omitempty"`
+	Account string   `json:"account,omitempty"`
+	Secrets []string `json:"secrets,omitempty"`
 	// EndedAt is when it ended, in unix milliseconds.
 	EndedAt int64 `json:"ended_at"`
 }
@@ -58,7 +60,7 @@ func endedConversations(before lifecycleSnapshot, events []SessionEvent, moving,
 		w := &before.windows[i]
 		out = append(out, SessionEvent{Type: eventConversationEnded, Window: w.id, conversation: &Conversation{
 			Harness: w.convHarness, ID: w.agentSession, Cwd: w.cwd, Title: w.displayTitle(),
-			Session: session, Flags: w.convFlags, EndedAt: time.Now().UnixMilli(),
+			Session: session, Flags: w.convFlags, Account: w.account, Secrets: w.secrets, EndedAt: time.Now().UnixMilli(),
 		}})
 	}
 	return out

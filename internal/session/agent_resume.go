@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -395,7 +396,12 @@ func (d *Daemon) resumeConversation(cs *connState, sess *Session, harnessID, id 
 	if _, statErr := os.Stat(c.Cwd); statErr != nil {
 		c.Cwd = ""
 	}
-	win, verr, err := d.addWindowFor(cs, "resume-agent", sess, NewWindowOptions{Cwd: c.Cwd, Workspace: ws, Focus: true},
+	if len(c.Secrets) > 0 {
+		if _, verr := d.secretEnv(cs, c.Secrets); verr != nil && verr.Code == ErrVerbForbidden {
+			return plan, verr
+		}
+	}
+	win, verr, err := d.addWindowFor(cs, "resume-agent", sess, NewWindowOptions{Cwd: c.Cwd, Workspace: ws, Focus: true, Env: d.agentEnvAgain(cs, "", c.Account, c.Secrets)},
 		func(ptyID string) { d.notifyPTYClosed(sess.ID, ptyID) })
 	if verr != nil {
 		return plan, verr
@@ -411,6 +417,7 @@ func (d *Daemon) resumeConversation(cs *connState, sess *Session, harnessID, id 
 		w := &st.Windows[idx]
 		w.AgentSessionID, w.AgentSessionHarness = c.ID, c.Harness
 		w.AgentFlags = &KeptFlags{Harness: c.Harness, Flags: c.Flags}
+		w.AgentAccount, w.AgentSecrets = c.Account, slices.Clone(c.Secrets)
 		return nil
 	})
 	if win.Unplaced && d.findTUIClient(sess.ID) != nil {
@@ -456,4 +463,24 @@ func (d *Daemon) resumeError(sess *Session, plan resumePlan, err error) *verbErr
 		})
 	}
 	return mapResolveErr(err, sess)
+}
+
+func (d *Daemon) agentEnvAgain(cs *connState, window, account string, secrets []string) []string {
+	var env []string
+	if account != "" {
+		if dir, err := resolveAccount(account); err == nil {
+			env = append(env, "CLAUDE_CONFIG_DIR="+dir)
+		} else {
+			LogBasic("Pane %s comes back without its account %s: %v", shortID(window), account, err)
+		}
+	}
+	for _, name := range secrets {
+		got, verr := d.secretEnv(cs, []string{name})
+		if verr != nil {
+			LogBasic("Pane %s comes back without its secret %s: %s", shortID(window), name, verr.Message)
+			continue
+		}
+		env = append(env, got...)
+	}
+	return env
 }

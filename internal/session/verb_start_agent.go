@@ -3,6 +3,7 @@ package session
 import (
 	"encoding/json"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -250,6 +251,14 @@ func (d *Daemon) verbStartAgent(cs *connState, params json.RawMessage) (any, *ve
 		d.noteStartedBy(cs, win.ID)
 	}
 	d.noteAgentStarted(sess, win.ID)
+	if p.Account != "" || len(p.Secrets) > 0 {
+		_ = sess.mutateState(func(st *SessionState) error {
+			if i, err := findWindowStateIndex(st.Windows, win.ID); err == nil {
+				st.Windows[i].AgentAccount, st.Windows[i].AgentSecrets = p.Account, slices.Clone(p.Secrets)
+			}
+			return nil
+		})
+	}
 	var taskRow *TaskRow
 	taskNote := ""
 	if taskHost != "" {

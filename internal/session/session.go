@@ -281,6 +281,11 @@ type WindowState struct {
 	// AgentSessionID. Daemon-owned. A pointer, because WindowState is copied
 	// by value all over the daemon and this is rarely set.
 	AgentFlags *KeptFlags `json:"agent_flags,omitempty"`
+	// AgentAccount and AgentSecrets are the Claude account and the secret
+	// store names start-agent gave the agent, names only, so a restored or
+	// resumed pane gets them again. Daemon-owned.
+	AgentAccount string   `json:"agent_account,omitempty"`
+	AgentSecrets []string `json:"agent_secrets,omitempty"`
 	// AgentMeta is what the pane reported about its agent through
 	// set-agent-meta (model, context, cost, a summary), in the order the keys
 	// first arrived. Daemon-owned like AgentState, display only, and cleared
@@ -1997,8 +2002,8 @@ func (s *Session) CreatePTY(windowID string, width, height int, onExit func(ptyI
 	return s.createPTY(width, height, ptySpawn{windowID: windowID, onExit: onExit})
 }
 
-func (s *Session) restorePTYWithGrants(windowID string, width, height int, cwd string, grants *Grants, history *savedHistory, workspace int, onExit func(ptyID string)) (*PTY, error) {
-	return s.createPTY(width, height, ptySpawn{windowID: windowID, cwd: cwd, restored: &restoreSpec{history: history, savedCwd: cwd}, onExit: onExit, grants: grants, workspace: workspace})
+func (s *Session) restorePTYWithGrants(windowID string, width, height int, cwd string, grants *Grants, history *savedHistory, workspace int, env []string, onExit func(ptyID string)) (*PTY, error) {
+	return s.createPTY(width, height, ptySpawn{windowID: windowID, cwd: cwd, env: env, restored: &restoreSpec{history: history, savedCwd: cwd}, onExit: onExit, grants: grants, workspace: workspace})
 }
 
 func (s *Session) restorePlaceholderPTY(windowID string, width, height int, cwd, kind, uri string, workspace int, onExit func(ptyID string)) (*PTY, error) {

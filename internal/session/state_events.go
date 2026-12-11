@@ -26,6 +26,8 @@ type lifecycleWindow struct {
 	worktree, agentSession string
 	convHarness, cwd       string
 	convFlags              []string
+	account                string
+	secrets                []string
 	link                   childLink
 	x, y, w, h             int
 	zoomed, floating       bool
@@ -95,6 +97,8 @@ func snapshotLifecycle(state *SessionState) lifecycleSnapshot {
 			agentSession:  w.AgentSessionID,
 			convHarness:   resumeHarnessOf(*w),
 			convFlags:     resumeFlagsOf(*w, resumeHarnessOf(*w)),
+			account:       w.AgentAccount,
+			secrets:       w.AgentSecrets,
 			cwd:           w.Cwd,
 			link:          childLinkOf(w),
 			x:             w.X,

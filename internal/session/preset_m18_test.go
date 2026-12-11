@@ -1,8 +1,13 @@
 package session
 
 import (
+	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
+
+	"github.com/Gaurav-Gosain/tuios/internal/jsonx"
 
 	"github.com/Gaurav-Gosain/tuios/internal/config"
 )
@@ -96,5 +101,66 @@ func TestACardNamesAPreset(t *testing.T) {
 	got = autoStartParams(c, "codex", DispatchPreset{Agent: "claude", Preset: "plain", Model: "sonnet"})
 	if got["preset"] != nil || got["model"] != nil || got["agent"] != "codex" {
 		t.Errorf("other harness start = %v, want codex without the board's preset", got)
+	}
+}
+
+// TestARestoredAgentPaneGetsItsAccountAndSecretsAgain: start-agent keeps the
+// account and secret names on the window, never the values, and the restored
+// pane's shell gets the env again, rebuilt in Go.
+func TestARestoredAgentPaneGetsItsAccountAndSecretsAgain(t *testing.T) {
+	dir := t.TempDir()
+	store, key := filepath.Join(dir, "state", "secrets.enc"), filepath.Join(dir, "config", "secrets.key")
+	oldStore, oldKey := secretStoreFile, secretKeyFile
+	secretStoreFile, secretKeyFile = func() string { return store }, func() string { return key }
+	t.Cleanup(func() { secretStoreFile, secretKeyFile = oldStore, oldKey })
+	home, _ := os.UserHomeDir()
+	acct := filepath.Join(home, claudeAccountsDir, "work")
+	if err := os.MkdirAll(acct, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	d, sp := startTestDaemon(t)
+	sess := makeSessionWithWindow(t, d, "keep")
+	local := dialVerb(t, sp)
+	result(t, callP(local, t, "secret-set", map[string]any{"name": "FOUNDRY_KEY", "value": "abcdefgh"}))
+	got := result(t, callP(local, t, "start-agent", map[string]any{"session": "keep", "agent": "sh", "args": []string{"-c", "sleep 30"},
+		"no_wait": true, "account": "work", "secrets": []string{"FOUNDRY_KEY"}}))
+	id := got["window_id"].(string)
+	st := sess.ResurrectionState()
+	i, err := findWindowStateIndex(st.Windows, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := st.Windows[i]; w.AgentAccount != "work" || len(w.AgentSecrets) != 1 || w.AgentSecrets[0] != "FOUNDRY_KEY" {
+		t.Fatalf("saved window keeps account %q secrets %v", w.AgentAccount, w.AgentSecrets)
+	}
+	raw, _ := jsonx.Marshal(st)
+	if strings.Contains(string(raw), "abcdefgh") {
+		t.Fatal("the saved state holds the secret's value")
+	}
+	if err := d.manager.DeleteSession("keep"); err != nil {
+		t.Fatal(err)
+	}
+	back, err := d.restoreSession(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bs := back.GetState()
+	i, err = findWindowStateIndex(bs.Windows, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid := back.GetPTY(bs.Windows[i].PTYID).ShellPID()
+	env, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/environ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"FOUNDRY_KEY=abcdefgh", "CLAUDE_CONFIG_DIR=" + acct} {
+		if !strings.Contains("\x00"+string(env)+"\x00", "\x00"+want+"\x00") {
+			t.Errorf("the restored shell's env has no %s", want)
+		}
+	}
+	if w := bs.Windows[i]; w.AgentAccount != "work" || len(w.AgentSecrets) != 1 {
+		t.Errorf("the restored window keeps account %q secrets %v", w.AgentAccount, w.AgentSecrets)
 	}
 }

@@ -182,7 +182,7 @@ func (d *Daemon) restoreSessionOffers(state *SessionState) (*Session, []resumeOf
 		if w.Kind != "" && w.Kind != "terminal" {
 			pty, err = sess.restorePlaceholderPTY(w.ID, ptyWidth, ptyHeight, w.Cwd, w.Kind, w.URI, w.Workspace, onExit)
 		} else {
-			pty, err = sess.restorePTYWithGrants(w.ID, ptyWidth, ptyHeight, w.Cwd, savedGrants(w.Grants), history[w.ID], w.Workspace, onExit)
+			pty, err = sess.restorePTYWithGrants(w.ID, ptyWidth, ptyHeight, w.Cwd, savedGrants(w.Grants), history[w.ID], w.Workspace, d.agentEnvAgain(nil, w.ID, w.AgentAccount, w.AgentSecrets), onExit)
 		}
 		if err != nil {
 			LogError("Dropping restored window %s, its shell could not be respawned: %v", shortID(w.ID), err)
@@ -236,7 +236,7 @@ func (d *Daemon) restoreSessionOffers(state *SessionState) (*Session, []resumeOf
 		if w.Delegation != nil {
 			delegations[w.ID] = restoredDelegation(w.Delegation)
 		}
-		if w.AgentSessionID != "" {
+		if w.AgentSessionID != "" || w.AgentAccount != "" || len(w.AgentSecrets) > 0 {
 			ids[w.ID] = w
 		}
 		if o, ok := d.resumeOfferFor(state.Name, saved[w.ID]); ok {
@@ -292,6 +292,7 @@ func (d *Daemon) restoreSessionOffers(state *SessionState) (*Session, []resumeOf
 					st.Windows[i].AgentSessionID = saved.AgentSessionID
 					st.Windows[i].AgentSessionHarness = saved.AgentSessionHarness
 					st.Windows[i].AgentFlags = saved.AgentFlags
+					st.Windows[i].AgentAccount, st.Windows[i].AgentSecrets = saved.AgentAccount, saved.AgentSecrets
 				}
 			}
 			return nil
